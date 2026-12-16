@@ -6,7 +6,6 @@ export default function Home() {
   return (
     <section className="hero" aria-labelledby="name">
       <div>
-        <p className="role">Software engineer</p>
         <h1 id="name">Maxwell Zhu<span>.</span></h1>
         <p className="bio">
           I’m a software engineer with a passion for AI. Also know a bit about computational neuroscience.

@@ -59,19 +59,8 @@ nav a { padding-block: 10px; }
   object-fit: cover;
   border-radius: 16px;
 }
-.role {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  font-weight: 620;
-  text-transform: uppercase;
-  letter-spacing: .15em;
-  color: #424752;
-}
-.role::before { content: ''; background: var(--accent); width: 30px; height: 2px; }
 h1 {
-  margin: 20px 0 22px -.055em;
+  margin: 0 0 22px -.055em;
   font-size: min(7.1vw, 91px);
   line-height: 1.04;
   font-weight: 570;
@@ -147,8 +136,7 @@ footer { padding-bottom: 32px; }
   .resume { font-size: 13px; padding: 8px 14px; }
   .hero, .projects, .background-row { grid-template-columns: 1fr; }
   .hero { padding-block: 44px 52px; gap: 38px; }
-  .role { font-size: 11px; }
-  h1 { font-size: min(14vw, 78px); margin-block: 18px; }
+  h1 { font-size: min(14vw, 78px); margin-bottom: 18px; }
   .bio { line-height: 1.6; max-width: none; }
   .actions { margin-top: 24px; }
   .portrait { aspect-ratio: 1.3; border-radius: 12px; }
