@@ -7,7 +7,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Helvetica', 'Arial', 'sans-serif'], // default sans font
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         serif: ['Georgia', 'serif'],               // default serif font
         mono: ['Courier New', 'Courier', 'monospace'], // custom font stack
       },
@@ -15,4 +15,3 @@ export default {
   },
   plugins: [],
 }
-
