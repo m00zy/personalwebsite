@@ -9,8 +9,7 @@ export default function Home() {
         <p className="role">Software engineer</p>
         <h1 id="name">Maxwell Zhu<span>.</span></h1>
         <p className="bio">
-          I’m a software engineer at Everbridge. My background spans computer&nbsp;science,
-          bioengineering and psychology.
+          I’m a software engineer with a passion for AI. Also know a bit about psychology and bioengineering.
         </p>
         <div className="actions">
           <a className="primary" href={'mailto:' + business}><Mail /> Get in touch</a>
