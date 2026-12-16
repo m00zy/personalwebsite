@@ -8,7 +8,7 @@ const projects = [
   {
     name: 'Neuronal activity reconstruction',
     art: signal,
-    description: 'For my master’s research, I built a three-stage Python pipeline to reconstruct neuronal spikes from calcium recordings.',
+    description: 'I developed a Python pipeline that extracts neuronal spikes from calcium imaging data and uses them to build and optimise computational models of neuronal circuits.',
     source: 'https://github.com/ABI-Animus-Laboratory/neurodynamics',
   },
   {
