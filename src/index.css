@@ -113,7 +113,11 @@ article h3 a { display: block; border-radius: 12px; }
 .background-row h3 { font-weight: 480; color: var(--muted); }
 h4 { font-size: 18px; }
 .background-row .detail, .contacts p, .end { font-size: 14px; font-weight: 430; color: var(--muted); }
-.detail span { white-space: nowrap; }
+@media (min-width: 801px) {
+  .job { display: grid; grid-column: 2 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: inherit; }
+  .job > p { margin-top: 0; }
+  .job + .job { border-top: 1px solid var(--rule); padding-top: 24px; }
+}
 .background-row .detail, .background-row li:first-child { margin-top: 3px; }
 footer { padding-bottom: 32px; }
 .contacts { margin-block: 36px 65px; align-items: end; gap: 20px; font-size: 17px; letter-spacing: -.025em; font-weight: 510; }

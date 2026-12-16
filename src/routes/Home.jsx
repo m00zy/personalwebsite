@@ -9,7 +9,7 @@ export default function Home() {
         <p className="role">Software engineer</p>
         <h1 id="name">Maxwell Zhu<span>.</span></h1>
         <p className="bio">
-          I build web apps and evaluate AI models. My background spans computer&nbsp;science,
+          I’m a software engineer at Everbridge. My background spans computer&nbsp;science,
           bioengineering and psychology.
         </p>
         <div className="actions">
