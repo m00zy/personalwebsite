@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2=".84" y2="1">
+      <stop stop-color="#faf3e6"/><stop offset="1" stop-color="#d6bda0"/>
+    </linearGradient>
+    <pattern id="board" width="208" height="208" patternUnits="userSpaceOnUse" patternTransform="rotate(-17 300 190)">
+      <path fill="#af8965" d="M0 0h104v104H0zM104 104h104v104H104z"/>
+    </pattern>
+    <linearGradient id="piece" x2=".91" y2=".6">
+      <stop stop-color="#56504b"/><stop offset=".64" stop-color="#24211f"/><stop offset="1" stop-color="#100f0f"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-40%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="11"/>
+    </filter>
+    <path id="knight" d="M213 275c6-35 30-61 64-83 20-13 29-26 31-47l-14 15-28 12-27 32c-7 8-16 9-24 2l-15-13c-5-5-6-10-2-18l45-80 16-9 2-34 27 20c46-2 82 17 101 57 17 34 19 87 15 146z"/>
+    <g id="shape">
+      <use href="#knight"/>
+      <path d="M217 283h184l11 22v15H206v-15z"/>
+    </g>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h600v380H0z"/>
+  <path fill="url(#board)" opacity=".31" d="M0 0h600v380H0z"/>
+  <g transform="translate(3 4) rotate(10 300 190)">
+    <use href="#shape" transform="translate(9 18)" fill="#4b2b1d" opacity=".45" filter="url(#shadow)"/>
+    <use href="#shape" fill="url(#piece)" stroke="#171514" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M258 117l22-8c-3 15-12 17-22 8ZM210 183l9-10q3 11-9 10Z" fill="#f5e6cf"/>
+    <path d="M371 275q12-140-62-182c63 14 82 91 73 182z" fill="#ebd5bc"/>
+    <path d="M214 305h189" stroke="#e6d1b6" stroke-width="4"/>
+  </g>
+</svg>

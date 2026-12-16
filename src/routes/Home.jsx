@@ -1,24 +1,24 @@
-import myImage from '../assets/me.JPG';
+import portrait from '../assets/maxwell.webp'
+import { GitHub, LinkedIn, Mail } from '../components/icons'
+import { github, linkedin, business } from '../links'
 
-function Body() {
-    return (
-        <section className='flex flex-1 items-center py-16 md:py-24'>
-            <div className='grid w-full items-center gap-12 md:grid-cols-12 md:gap-16'>
-                <div className='md:col-span-7'>
-                    <h1 className='text-5xl font-light leading-[1.05] tracking-tight text-neutral-900 md:text-6xl'>
-                        Hi, my name is MAXWELL
-                    </h1>
-                    <p className='mt-7 max-w-md text-lg font-light leading-relaxed text-neutral-500'>
-                        I'm a software engineer, with a interdisciplinary background in Computer Science, Bioengineering and Psychology
-                    </p>
-                </div>
-                <div className='md:col-span-5'>
-                    <img className='w-full rounded-lg ring-1 ring-neutral-900/5' src={myImage}
-                    alt='Individual standing calmly in front of a mountain, with the natural landscape in the background.'/>
-                </div>
-            </div>
-        </section>
-    );
+export default function Home() {
+  return (
+    <section className="hero" aria-labelledby="name">
+      <div>
+        <p className="role">Software engineer</p>
+        <h1 id="name">Maxwell Zhu<span>.</span></h1>
+        <p className="bio">
+          I build web apps and evaluate AI models. My background spans computer&nbsp;science,
+          bioengineering and psychology.
+        </p>
+        <div className="actions">
+          <a className="primary" href={'mailto:' + business}><Mail /> Get in touch</a>
+          <a className="social" href={github} aria-label="GitHub"><GitHub /></a>
+          <a className="social" href={linkedin} aria-label="LinkedIn"><LinkedIn /></a>
+        </div>
+      </div>
+      <img className="portrait" src={portrait} width="1320" height="1021" alt="Maxwell Zhu in front of snow-covered mountains and a glacial lake" />
+    </section>
+  )
 }
-
-export default Body;

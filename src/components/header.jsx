@@ -1,24 +1,42 @@
-import resume from '../assets/Resume.pdf';
-import { Link, NavLink } from "react-router-dom";
+import { useEffect, useRef, useState } from 'react'
+import resume from '../assets/Resume.pdf'
+import { Arrow } from './icons'
 
-function Header() {
-    const navLinkClass = ({ isActive }) =>
-        `text-[13px] uppercase tracking-[0.14em] transition-colors duration-300 hover:text-neutral-900 ${
-            isActive ? 'text-neutral-900' : 'text-neutral-500'
-        }`;
+export default function Header() {
+  const [open, setOpen] = useState(false)
+  const header = useRef(null)
 
-    return (
-        <header className='flex items-center justify-between border-b border-neutral-200/70 py-7'>
-            <Link to={``} className='text-[13px] font-medium uppercase tracking-[0.22em] text-neutral-900'>
-                Maxwell Zhu
-            </Link>
-            <nav className='flex items-center gap-8 md:gap-10'>
-                <NavLink className={navLinkClass} to={``} end>Home</NavLink>
-                <NavLink className={navLinkClass} to={`projects`}>Projects</NavLink>
-                <a className='text-[13px] uppercase tracking-[0.14em] text-neutral-500 transition-colors duration-300 hover:text-neutral-900' href={resume} target="_blank" rel="noreferrer">Resume</a>
-            </nav>
-        </header>
-    );
+  useEffect(() => {
+    if (!open) return
+    const dismiss = event => {
+      if (!header.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [open])
+
+  return (
+    <header ref={header} onKeyDown={event => {
+      if (event.key === 'Escape' && open) {
+        setOpen(false)
+        document.getElementById('menu-toggle').focus()
+      }
+    }} onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+    }}>
+      <a className="brand" href="#top" aria-label="Maxwell Zhu home" onClick={() => setOpen(false)}>
+        <img src="/mz.svg" width="52" height="26" alt="" />
+      </a>
+      <button id="menu-toggle" aria-expanded={open} aria-controls="navigation"
+        aria-label={open ? 'Close navigation' : 'Open navigation'} onClick={() => setOpen(!open)}>
+        <span /><span />
+      </button>
+      <nav id="navigation" className={open ? 'open' : ''} aria-label="Main" onClick={() => setOpen(false)}>
+        <a href="#projects">Projects</a>
+        <a href="#background">Background</a>
+        <a href="#contact">Contact</a>
+      </nav>
+      <a className="resume" onClick={() => setOpen(false)} href={resume} target="_blank" rel="noreferrer">Résumé <Arrow /></a>
+    </header>
+  )
 }
-
-export default Header;

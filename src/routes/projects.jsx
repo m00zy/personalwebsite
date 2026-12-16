@@ -1,27 +1,56 @@
-import Project from '../components/project';
+import { Arrow } from '../components/icons'
+import { github } from '../links'
+import chess from '../assets/chess.svg'
+import trivia from '../assets/trivia.svg'
+import signal from '../assets/signal.webp'
 
-function Projects() {
+const projects = [
+  {
+    name: 'Neuronal activity reconstruction',
+    art: signal,
+    description: 'For my master’s research, I built a three-stage Python pipeline to reconstruct neuronal spikes from calcium recordings.',
+    source: 'https://github.com/ABI-Animus-Laboratory/neurodynamics',
+  },
+  {
+    name: 'Interactive chessboard',
+    art: chess,
+    description: 'A React interface for moving chess pieces by dragging and dropping them anywhere on the board.',
+    source: github + '/ChessGame',
+    demo: 'https://chess.maxwellzhudev.com/',
+  },
+  {
+    name: 'Trivia app',
+    art: trivia,
+    description: 'A React quiz app that lets you pick a topic, set the difficulty and number of questions, and review previous scores.',
+    source: github + '/TriviaApp',
+    demo: 'https://trivia.maxwellzhudev.com/',
+  },
+]
 
-    const chessProject = {
-        'name': 'Interactive Chess Board',
-        'url': 'https://chess.maxwellzhudev.com/',
-        'githubRepo': 'https://github.com/m00zy/ChessGame',
-    }
-
-    const triviaProject = {
-        'name': 'Trivia App',
-        'url': 'https://trivia.maxwellzhudev.com/',
-        'githubRepo': 'https://github.com/m00zy/TriviaApp',
-    }
-
-    return (
-        <div className='flex flex-1 flex-col justify-center py-16 md:py-24'>
-            <ul className='divide-y divide-neutral-200 border-y border-neutral-200'>
-                <Project {...chessProject}/>
-                <Project {...triviaProject}/>
-            </ul>
-        </div>
-    );
+export default function Projects() {
+  return (
+    <section id="projects" aria-labelledby="projects-title">
+      <div className="section-head">
+        <h2 id="projects-title">Selected projects</h2>
+        <a href={github + '?tab=repositories'}>More on GitHub <Arrow /></a>
+      </div>
+      <div className="projects">
+        {projects.map(({name, art, description, source, demo}) => (
+          <article key={name}>
+            <h3>
+              <a href={demo || source}>
+                <span className="cover"><img src={art} alt="" width="600" height="380" /></span>
+                {name}
+              </a>
+            </h3>
+            <p>{description}</p>
+            <div className="project-links">
+              {demo && <a href={demo} aria-label={'Open ' + name}>Live demo <Arrow /></a>}
+              <a href={source} aria-label={name + ' on GitHub'}>GitHub <Arrow /></a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
 }
-
-export default Projects;

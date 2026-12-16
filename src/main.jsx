@@ -1,41 +1,15 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  createBrowserRouter,
-  RouterProvider,
-} from 'react-router-dom';
-import Root from './root';
-import ErrorPage from './error';
-import About from './routes/about';
-import Home from './routes/Home';
-import Projects from './routes/projects';
+import Root from './root'
 import './index.css'
 
-const router = createBrowserRouter([
-  {
-    path: '/',
-    element: <Root />,
-    errorElement: <ErrorPage />,
-    children: [
-      {
-        path: '/about',
-        element: <About />
-      },
-      {
-        path: '/',
-        element: <Home />
-      },
-      {
-        path: '/projects',
-        element: <Projects />
-      }
-      
-    ],
-  }
-]);
+// Keep bookmarks from the original multi-page portfolio working.
+const legacyPages = { '/about': '#background', '/projects': '#projects' }
+const section = legacyPages[location.pathname.replace(/\/$/, '')]
+if (section) history.replaceState(null, '', '/' + location.search + section)
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <Root />
   </StrictMode>,
-);
+)
