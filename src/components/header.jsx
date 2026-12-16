@@ -1,15 +1,23 @@
 import resume from '../assets/Resume.pdf';
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 
 function Header() {
+    const navLinkClass = ({ isActive }) =>
+        `text-[13px] uppercase tracking-[0.14em] transition-colors duration-300 hover:text-neutral-900 ${
+            isActive ? 'text-neutral-900' : 'text-neutral-500'
+        }`;
+
     return (
-        <div className='w-full h-20 flex items-center justify-end'>
-                    <nav className='w-64 flex justify-between font-mono text-xl'>
-                        <Link className='hover:underline' to={``}>Home</Link>
-                        <Link className='hover:underline' to={`projects`}>Projects</Link>
-                        <a className='hover:underline' href={resume} target="_blank" rel="noreferrer">Resume</a>
-                    </nav>
-        </div>
+        <header className='flex items-center justify-between border-b border-neutral-200/70 py-7'>
+            <Link to={``} className='text-[13px] font-medium uppercase tracking-[0.22em] text-neutral-900'>
+                Maxwell Zhu
+            </Link>
+            <nav className='flex items-center gap-8 md:gap-10'>
+                <NavLink className={navLinkClass} to={``} end>Home</NavLink>
+                <NavLink className={navLinkClass} to={`projects`}>Projects</NavLink>
+                <a className='text-[13px] uppercase tracking-[0.14em] text-neutral-500 transition-colors duration-300 hover:text-neutral-900' href={resume} target="_blank" rel="noreferrer">Resume</a>
+            </nav>
+        </header>
     );
 }
 
