@@ -21,34 +21,7 @@ export function FionaNote() {
           </g>
           <path d="M211 60 l25 -8 -7 12 26 -7 -6 13 31 30 M263 98 L281 101 L276 84" />
         </g>
-        <linearGradient id="bow" x1="0" y1="0" x2=".24" y2="1">
-          <stop stopColor="#84b4dc" />
-          <stop offset=".52" stopColor="#a6bdd6" stopOpacity=".93" />
-          <stop offset="1" stopColor="#467482" stopOpacity=".78" />
-        </linearGradient>
       </defs>
-      {/* Continue the three exposed hull edges in the photo's coordinate system. */}
-      <g strokeLinecap="round" strokeLinejoin="round">
-        <path d="M1 368 Q-35 353 -49 327 Q-64 307 1 283Z" fill="url(#bow)" />
-        <path d="M1 291 Q-42 308 -49 321 Q-32 325 1 320" fill="#628cb4" opacity=".52" />
-        <path d="M1 284 Q-97 325 2 324" fill="none" stroke="#cde6f3" strokeWidth="6" />
-        <path d="M2 281 Q-102 325 4 321" fill="none" stroke="#f1fbff" strokeWidth="1.6" />
-        <path
-          d="M2 329 Q-27 332 -49 323 Q-32 352 1 368"
-          fill="#4f798a"
-          fillOpacity=".48"
-          stroke="#33586e"
-          strokeWidth="1.4"
-        />
-        <path d="M-49 322 Q-33 344 1 366" fill="none" stroke="#b8c7be" strokeWidth="2" />
-        <path d="M-37 321 Q-25 313 1 346" fill="none" stroke="#cfccaf" strokeWidth="1.6" />
-        <path
-          d="M-54 332 l11 2 m-4 5 l17 3 m-11 6 l19 3 m-5 6 l11 1 m-7 6 l20 3"
-          stroke="#d9ffff"
-          opacity=".57"
-          fill="none"
-        />
-      </g>
       <use href="#note" stroke="#10385a" strokeWidth="3.6" opacity=".94" filter="url(#crayon)" />
       <use
         href="#note"

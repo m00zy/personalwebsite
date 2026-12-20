@@ -640,8 +640,3 @@ figure img {
     top: 51%;
   }
 }
-
-figure:has(.fiona),
-.fiona {
-  overflow: visible;
-}
