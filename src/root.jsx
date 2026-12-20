@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react'
 import Header from './components/header'
 import Home from './routes/Home'
-import Projects from './routes/projects'
+import Thesis from './routes/projects'
 import About from './routes/about'
 import Footer from './components/footer'
 
@@ -17,7 +17,7 @@ export default function Root() {
       <Header />
       <main id="main">
         <Home />
-        <Projects />
+        <Thesis />
         <About />
       </main>
       <Footer />
