@@ -1,4 +1,9 @@
-export function mountHorizon(page, detailed, toggle) {
+import { drawPiha, shore } from './piha'
+
+export function mountHorizon(page, toggle, unlock) {
+  const coast = page.querySelector('#coast')
+  const ctx = coast.getContext('2d')
+  const atBeach = () => page.classList.contains('piha')
   const $ = (selector) => page.querySelector(selector)
   const canvas = $('canvas'),
     c = canvas.getContext('2d')
@@ -8,6 +13,7 @@ export function mountHorizon(page, detailed, toggle) {
   }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   let geom,
+    flight,
     frame,
     tx = 0,
     ty = 0,
@@ -31,6 +37,22 @@ export function mountHorizon(page, detailed, toggle) {
     return b + 0.5 * s * (d - a + s * (2 * a - 5 * b + 4 * d - e + s * (3 * (b - d) + e - a)))
   }
   function resize() {
+    if (flight) {
+      finishFlight()
+      unlock()
+    }
+    measure()
+    const { W, H } = geom
+    const scale = Math.min(2.5, Math.max(1.65, devicePixelRatio))
+    for (const surface of [canvas, coast, reflection]) {
+      surface.width = Math.round(W * scale)
+      surface.height = Math.round(H * scale)
+    }
+    for (const context of [c, ctx])
+      context.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
+    draw()
+  }
+  function measure() {
     const box = page.getBoundingClientRect(),
       pic = $('figure').getBoundingClientRect()
     const W = box.width,
@@ -39,14 +61,19 @@ export function mountHorizon(page, detailed, toggle) {
       Y = pic.top - box.top,
       A = pic.width,
       B = pic.height
-    const scale = Math.min(2.5, Math.max(1.65, devicePixelRatio))
-    canvas.width = Math.round(W * scale)
-    canvas.height = Math.round(H * scale)
-    c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
-    reflection.width = canvas.width
-    reflection.height = canvas.height
-    geom = { W, H, X, Y, A, B, mobile: X < A * 0.81 }
-    draw()
+    geom = {
+      W,
+      H,
+      X,
+      Y,
+      A,
+      B,
+      copyW: $('.copy').offsetWidth,
+      copyH: $('.copy').offsetHeight,
+      copyX: $('.copy').offsetLeft,
+      copyY: $('.copy').offsetTop,
+      mobile: getComputedStyle(page).getPropertyValue('--stacked').trim() === '1',
+    }
   }
   // Edges are specified in coordinates of the rectangular crop. The first
   // sample of each curve touches a feature of the photograph at that edge.
@@ -101,6 +128,11 @@ export function mountHorizon(page, detailed, toggle) {
         ]
     const far = (t) => {
       const x = t + 0.005 * px
+      const across = (t * W - X) / A
+      if (across >= 0 && across <= 1) {
+        const ridge = spline([0.176, 0.103, 0.148, 0.065, 0.19, 0.126, 0.246], across)
+        return Y + B * (ridge + 0.012 * Math.sin(across * 92) * Math.sin(across * Math.PI))
+      }
       const distance = Math.max(X - t * W, t * W - X - A, 0)
       const reach = Math.min(A * 0.37, (t * W < X ? X : W - X - A) * 0.89)
       const u = clamp(distance / reach)
@@ -260,15 +292,19 @@ export function mountHorizon(page, detailed, toggle) {
   }
 
   function draw() {
+    if (atBeach()) return drawPiha(ctx, geom, px, py, waves, now)
     const { W, H, X, Y, A, B, mobile } = geom
     c.clearRect(0, 0, W, H)
     c.lineJoin = 'round'
     c.lineCap = 'round'
-    if (detailed) atmosphere(W, H, X, Y, A, B, mobile)
-    function side(dir) {
-      const left = dir < 0,
-        x0 = left ? X : X + A,
-        len = left ? X : W - X - A
+    atmosphere(W, H, X, Y, A, B, mobile)
+    function range(section) {
+      const left = section === 'left',
+        middle = section === 'middle'
+      const dir = left ? -1 : 1
+      const x0 = left || middle ? X : X + A
+      const len = middle ? A : left ? X : W - X - A
+      const taper = (t) => smooth(t * 12) * (middle ? smooth((1 - t) * 12) : 1)
 
       const width = clamp(W / 1450) * 0.25 + 0.75
       const steps = Math.max(150, Math.ceil(len / 1.7))
@@ -310,39 +346,47 @@ export function mountHorizon(page, detailed, toggle) {
         )
       }
       {
-        const wide = left && !mobile
-        const layers = wide
+        const wide = middle || (left && !mobile)
+        // Join the photographed ridge heights at both edges of the frame.
+        const layers = middle
           ? [
-              [
-                0.216, 0.294, 0.39, 0.439, 0.52, 0.46, 0.591, 0.644, 0.616, 0.535, 0.577, 0.494,
-                0.449, 0.52, 0.424, 0.356,
-              ],
-              [
-                0.401, 0.422, 0.508, 0.546, 0.52, 0.601, 0.631, 0.66, 0.648, 0.614, 0.559, 0.602,
-                0.529, 0.51, 0.455,
-              ],
-              [
-                0.503, 0.55, 0.619, 0.6, 0.642, 0.675, 0.678, 0.67, 0.669, 0.644, 0.619, 0.626,
-                0.568, 0.553,
-              ],
-              [0.605, 0.619, 0.648, 0.689, 0.688, 0.699, 0.696, 0.68, 0.652, 0.639, 0.638],
+              [0.216, 0.18, 0.29, 0.227, 0.145, 0.214, 0.297, 0.232, 0.349],
+              [0.401, 0.32, 0.38, 0.345, 0.244, 0.294, 0.411, 0.366, 0.456],
+              [0.503, 0.461, 0.557, 0.526, 0.487, 0.403, 0.468, 0.578],
+              [0.605, 0.568, 0.604, 0.652, 0.643, 0.57, 0.623],
             ]
-          : left
+          : wide
             ? [
-                [0.216, 0.265, 0.363, 0.35, 0.298],
-                [0.401, 0.442, 0.423, 0.493, 0.456],
-                [0.503, 0.553, 0.597, 0.565],
-                [0.605, 0.635, 0.624, 0.608],
+                [
+                  0.216, 0.294, 0.39, 0.439, 0.52, 0.46, 0.591, 0.644, 0.616, 0.535, 0.577, 0.494,
+                  0.449, 0.52, 0.424, 0.356,
+                ],
+                [
+                  0.401, 0.422, 0.508, 0.546, 0.52, 0.601, 0.631, 0.66, 0.648, 0.614, 0.559, 0.602,
+                  0.529, 0.51, 0.455,
+                ],
+                [
+                  0.503, 0.55, 0.619, 0.6, 0.642, 0.675, 0.678, 0.67, 0.669, 0.644, 0.619, 0.626,
+                  0.568, 0.553,
+                ],
+                [0.605, 0.619, 0.648, 0.689, 0.688, 0.699, 0.696, 0.68, 0.652, 0.639, 0.638],
               ]
-            : [
-                [0.349, 0.38, 0.352, 0.269, 0.22],
-                [0.456, 0.494, 0.473, 0.394, 0.329],
-                [0.578, 0.533, 0.474, 0.465],
-                [0.623, 0.626, 0.562, 0.53],
-              ]
+            : left
+              ? [
+                  [0.216, 0.265, 0.363, 0.35, 0.298],
+                  [0.401, 0.442, 0.423, 0.493, 0.456],
+                  [0.503, 0.553, 0.597, 0.565],
+                  [0.605, 0.635, 0.624, 0.608],
+                ]
+              : [
+                  [0.349, 0.38, 0.352, 0.269, 0.22],
+                  [0.456, 0.494, 0.473, 0.394, 0.329],
+                  [0.578, 0.533, 0.474, 0.465],
+                  [0.623, 0.626, 0.562, 0.53],
+                ]
         const colors = ['#dcebf5', '#c4d9e9', '#a3bdcf', '#809fb3']
         const edges = ['#8cb2d0', '#789bb9', '#597e9c', '#476c83']
-        const horizon = (t) => (left ? lakeLine(t) : 0.692 + 0.017 * t)
+        const horizon = (t) => (middle ? 0.692 : left ? lakeLine(t) : 0.692 + 0.017 * t)
         const end = horizon(1)
 
         let seed = left ? 635 : 125
@@ -355,16 +399,18 @@ export function mountHorizon(page, detailed, toggle) {
               0.004 * Math.sin(353 * z + 13 * i) +
               0.003 * Math.sin(z * 551 + 8 * i) +
               0.002 * Math.sin(z * 1041)) *
-            smooth(t * 12)
+            taper(t)
           )
         }
-        if (detailed) {
-          const far = wide
-            ? [
-                0.216, 0.245, 0.34, 0.305, 0.36, 0.459, 0.411, 0.448, 0.491, 0.504, 0.455, 0.4,
-                0.419, 0.341, 0.258,
-              ]
-            : [layers[0][0], 0.274, 0.231, 0.304, 0.185]
+        {
+          const far = middle
+            ? layers[0]
+            : wide
+              ? [
+                  0.216, 0.245, 0.34, 0.305, 0.36, 0.459, 0.411, 0.448, 0.491, 0.504, 0.455, 0.4,
+                  0.419, 0.341, 0.258,
+                ]
+              : [layers[0][0], 0.274, 0.231, 0.304, 0.185]
           const distance = (t) => spline(far, t) + jag(t, 5) + variable(t, 1) * 0.22
           curve(distance, '#a5c2d8', 0.84, '#e4f0f9', 0.69)
           for (let k = 1; k < 5; k++)
@@ -380,8 +426,8 @@ export function mountHorizon(page, detailed, toggle) {
             return Math.min(
               horizon(t),
               spline(line, t) +
-                (detailed ? jag(t, i) * (1 - i * 0.22) : 0) +
-                mod * smooth(t * 8) +
+                jag(t, i) * (1 - i * 0.22) +
+                mod * smooth(t * 8) * (middle ? smooth((1 - t) * 8) : 1) +
                 variable(t, i) * (0.8 - i * 0.22),
             )
           }
@@ -398,7 +444,7 @@ export function mountHorizon(page, detailed, toggle) {
           c.fillStyle = grad
           c.fill()
 
-          if (detailed) {
+          {
             c.save()
             c.clip()
             const snow = i < 2
@@ -456,48 +502,16 @@ export function mountHorizon(page, detailed, toggle) {
           }
           curve(mountain, edges[i], i === 0 ? 1.05 : 1.23)
         })
-        if (detailed) return
-        const water = c.createLinearGradient(0, edge(0.688), 0, edge(1.035))
-        water.addColorStop(0, '#9bc7d2b5')
-        water.addColorStop(0.32, '#bedee573')
-        water.addColorStop(1, '#e1f5f800')
-        curve(horizon, '#578295', 1.06, water, 1.04)
-
-        for (let j = 1; j <= 4; j++)
-          curve(
-            (t) => horizon(t) + 0.006 * j * j + 0.003 * Math.sin(t * 7 + j) * smooth(t * 4),
-            'rgba(72,137,150,' + (0.6 - j * 0.12) + ')',
-            0.92,
-          )
-        for (let j = 1; j <= (detailed ? Math.ceil(len * 0.32) : 42); j++) {
-          const rand = (k) => Math.abs(Math.sin(j * 199 + k * 77) * 517.13) % 1
-          const t = rand(1),
-            v = rand(2)
-          const y = edge(horizon(t) + 0.014 + 0.22 * v * v)
-          c.strokeStyle = j % 4 ? 'rgba(41,118,138,' + 0.33 * (1 - v) + ')' : '#ffffffba'
-          c.lineWidth = j % 4 ? 0.68 : 1.4
-          c.beginPath()
-          c.moveTo(xAt(t), y)
-          c.lineTo(
-            xAt(
-              Math.min(
-                1,
-                t + (detailed ? 0.004 + 0.09 * rand(4) : 0.03 + 0.23 * rand(4)) * (wide ? 1 : 1.9),
-              ),
-            ),
-            y - 0.32,
-          )
-          c.stroke()
-        }
       }
     }
 
-    side(-1)
-    side(1)
-    if (detailed) lake(W, H, X, Y, A, B)
+    range('middle')
+    range('left')
+    range('right')
+    lake(W, H, X, Y, A, B)
     c.save()
     c.beginPath()
-    c.rect(0, Y + 0.695 * B, W, detailed ? H : B * 0.31)
+    c.rect(0, Y + 0.695 * B, W, H)
     c.clip()
     for (const w of waves) {
       const age = (now - w.start) / 1900
@@ -519,7 +533,6 @@ export function mountHorizon(page, detailed, toggle) {
         b = page.getBoundingClientRect()
       const base = copy.bottom - b.top - 10
       c.save()
-      if (!detailed) c.globalCompositeOperation = 'destination-out'
       c.translate(0.216 * W, base - 0.081 * H)
       c.scale(0.335 * W, 0.211 * H)
       const fog = c.createRadialGradient(0, 0, 0.38, 0, 0, 1)
@@ -531,10 +544,144 @@ export function mountHorizon(page, detailed, toggle) {
       c.restore()
     }
   }
+  // Canvas measurements always use the resting layout. Animate the composited
+  // layers independently so the terrain need not be regenerated on every frame.
+  function finishFlight() {
+    if (!flight) return
+    for (const animation of flight) animation.cancel()
+    flight = null
+  }
+  function changeScene() {
+    const before = geom
+    measure()
+    waves = []
+    page.style.cursor = ''
+    draw()
+    if (reduce.matches) return unlock()
+    const { X, Y, W, H, A, copyX, copyY, copyW, copyH, mobile } = geom
+    const dx = before.X - X,
+      dy = before.Y - Y
+    const arcHeight = H * (mobile ? 0.04 : 0.155)
+    const duration = 1220
+    flight = []
+    const animate = (el, frames, delay = 0, easing = 'cubic-bezier(.42,0,.18,1)') => {
+      flight.push(
+        el.animate(frames, {
+          duration: duration - delay,
+          delay,
+          fill: 'backwards',
+          easing,
+        }),
+      )
+    }
+    // Both centers follow opposing arcs. The lateral offset grows with
+    // clearance needed for the two elements to pass, then relaxes again.
+    const copyPath = []
+    const arc = Array.from({ length: 61 }, (_, k) => {
+      const t = k / 60
+      const height = Math.sin(Math.PI * t)
+      const bend = 1 - (1 - height) ** (mobile ? 2.8 : 2.2)
+      const remaining = 1 - mix(t, smooth(t), 0.8)
+      const x = dx * remaining
+      const y = dy * remaining
+      const textX = (before.copyX - copyX) * remaining
+      const textY = (before.copyY - copyY) * remaining
+      const textScale = mobile
+        ? Math.min(0.63, (W * 0.51) / copyW)
+        : Math.min(0.86, (H * 0.2) / copyH)
+      const tx = mobile ? mix(textX, W * 0.705 - copyX - copyW / 2, bend) : textX
+      const ty = textY - height * arcHeight
+      copyPath.push({
+        translate: tx + 'px ' + ty + 'px',
+        scale: String(mix(1, textScale, bend)),
+      })
+      const fx = mobile ? mix(x, W * 0.21 - X - A / 2, bend) : x
+      const fy = y + height * arcHeight
+      const scale = mix(1, mobile ? Math.min(0.78, (W * 0.33) / A) : 0.72, bend)
+      const rotation = Math.sin(t * Math.PI * 2) * (atBeach() ? -3 : 3)
+      return {
+        translate: fx + 'px ' + fy + 'px',
+        transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${scale})`,
+        boxShadow: `0 ${12 + 33 * height}px ${36 + 39 * height}px rgba(25,44,65,${0.035 + 0.18 * height})`,
+      }
+    })
+    animate($('figure'), arc)
+    // Use elapsed time here. The frame moves fastest at the apex, so its
+    // easing would compress the dissolve into just a few frames.
+    const end = atBeach() ? 1 : 0
+    const dissolve = 'cubic-bezier(.36,0,.28,1)'
+    animate($('#sunset'), [{ opacity: 1 - end }, { opacity: end }], 0, dissolve)
+    // Soften the overlapping silhouettes, then settle back into focus.
+    const soft = 'blur(' + Math.min(10, geom.A * 0.023) + 'px)'
+    animate(
+      $('figure'),
+      [
+        { filter: 'blur(0px)', easing: 'ease-in-out' },
+        { filter: soft, offset: 0.37, easing: 'ease-in-out' },
+        { filter: 'blur(0px)', offset: 0.84 },
+        { filter: 'blur(0px)' },
+      ],
+      0,
+      'linear',
+    )
+    animate($('.copy'), copyPath)
+    // Keep all three lines in sync while scaling the name letter by letter.
+    const focus = [
+      { opacity: 1, filter: 'blur(0px)', easing: 'ease-in-out' },
+      { opacity: 0.12, filter: 'blur(0.065em)', offset: 0.4, easing: 'ease-in-out' },
+      { opacity: 1, filter: 'blur(0px)' },
+    ]
+    for (const line of page.querySelectorAll('.copy > *')) {
+      animate(line, focus, 0, 'linear')
+    }
+    for (const part of page.querySelectorAll('h1 span, .copy p, .social')) {
+      animate(
+        part,
+        [
+          { scale: '1', easing: 'ease-in-out' },
+          { scale: '0.6', offset: 0.4, easing: 'ease-in-out' },
+          { scale: '1' },
+        ],
+        0,
+        'linear',
+      )
+    }
+    animate(
+      $('.outgoing'),
+      [{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }],
+      0,
+      'ease-in-out',
+    )
+    animate(
+      $('.caption:not(.outgoing)'),
+      [{ opacity: 0 }, { opacity: 0, offset: 0.49 }, { opacity: 1 }],
+      0,
+      'ease-in-out',
+    )
+    // Keep the alpine canvas underneath so the sky never fades to white.
+    animate(coast, [{ opacity: 1 - end }, { opacity: end }], 0, dissolve)
+    for (const layer of [canvas, coast]) {
+      animate(layer, [
+        { filter: 'blur(0px)', scale: '1' },
+        { filter: 'blur(14px)', scale: '1.09', offset: 0.5 },
+        { filter: 'blur(0px)', scale: '1' },
+      ])
+    }
+    const current = flight
+    current[0].onfinish = () => {
+      if (flight === current) {
+        flight = null
+        unlock()
+        tick()
+      }
+    }
+  }
+  const sceneObserver = new MutationObserver(changeScene)
+  sceneObserver.observe(page, { attributeFilter: ['class'] })
   listen(window, 'keydown', (e) => {
     if (['ArrowRight', 'ArrowLeft'].includes(e.key)) {
       e.preventDefault()
-      toggle()
+      if (!e.repeat) toggle()
     }
   })
   let down
@@ -542,6 +689,10 @@ export function mountHorizon(page, detailed, toggle) {
     page,
     'touchstart',
     (e) => {
+      if (flight) {
+        down = null
+        return
+      }
       down = e.touches[0]
       tilt((down.clientX / innerWidth) * 2 - 1, (down.clientY / innerHeight) * 2 - 1)
     },
@@ -564,6 +715,10 @@ export function mountHorizon(page, detailed, toggle) {
     down = null
   })
   function tick() {
+    if (flight) {
+      frame = null
+      return
+    }
     now = performance.now()
     waves = waves.filter((w) => now - w.start < 1900)
     frame = null
@@ -581,20 +736,26 @@ export function mountHorizon(page, detailed, toggle) {
   }
 
   function waterPoint(e) {
+    if (flight) return null
     const { W, Y, B, X, A } = geom,
       rect = page.getBoundingClientRect()
     const x = e.clientX - rect.left,
       y = e.clientY - rect.top
-    if (e.target.closest('button,a,footer,header')) return null
+    if (e.target.closest('button,a,footer')) return null
+    if (atBeach()) {
+      if (x >= X && x <= X + A && y <= Y + B) return null
+      const { sea, sand } = shore(geom, x)
+      return y >= sea && y <= sand ? { x, y, start: performance.now() } : null
+    }
     if (x >= X && x <= X + A && y <= Y + B) {
       if (y > Y + B * 0.65 && y < Y + B * 0.81 && x < X + A * 0.36)
         return { x: X - 3, y: Y + B * 0.775, start: performance.now() }
       return null
     }
-    if (y < Y + B * 0.67 || y > (detailed ? geom.H * 0.92 : Y + B * 1.05)) return null
+    if (y < Y + B * 0.67 || y > geom.H * 0.92) return null
     return {
       x: Math.max(0, Math.min(W, x)),
-      y: Math.max(Y + B * 0.724, Math.min(detailed ? geom.H * 0.91 : Y + B * 0.926, y)),
+      y: Math.max(Y + B * 0.724, Math.min(geom.H * 0.91, y)),
       start: performance.now(),
     }
   }
@@ -616,6 +777,8 @@ export function mountHorizon(page, detailed, toggle) {
     if (!controller.signal.aborted) resize()
   })
   return () => {
+    finishFlight()
+    sceneObserver.disconnect()
     controller.abort()
     cancelAnimationFrame(frame)
     page.style.cursor = ''
