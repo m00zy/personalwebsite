@@ -54,17 +54,17 @@ export default function Root() {
           Software engineer <span>/</span> Auckland, New Zealand
         </p>
         <nav className="social" aria-label="Contact and profiles">
-          <a target="_blank" rel="noreferrer" href={github}>
-            GitHub <Arrow />
+          <a href={resume} target="_blank" rel="noreferrer">
+            Résumé <Arrow />
           </a>
           <a target="_blank" rel="noreferrer" href={linkedin}>
             LinkedIn <Arrow />
           </a>
+          <a target="_blank" rel="noreferrer" href={github}>
+            GitHub <Arrow />
+          </a>
           <a href={'mailto:' + business}>
             Email <Arrow />
-          </a>
-          <a href={resume} target="_blank" rel="noreferrer">
-            Résumé <Arrow />
           </a>
         </nav>
       </div>
