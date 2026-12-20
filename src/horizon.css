@@ -125,7 +125,7 @@ h1 span:last-child {
 }
 figure {
   position: absolute;
-  width: min(31.8vw, 54vh);
+  width: min(35vw, 58vh);
   aspect-ratio: 1024/962;
   left: 73.5%;
   top: 46.5%;
@@ -215,7 +215,7 @@ figure img {
     margin-top: 1vh;
   }
   figure {
-    width: 34vw;
+    width: 36vw;
     top: 47.5%;
   }
 }
@@ -250,8 +250,8 @@ figure img {
   }
   figure {
     top: 56.6%;
-    width: min(65vw, 38vh);
-    left: 51.5%;
+    width: min(69vw, 39vh);
+    left: 56%;
   }
   .where {
     position: absolute;
@@ -334,10 +334,13 @@ figure img {
   }
 }
 
-#coast {
+#coast,
+#city,
+figure img[aria-hidden="true"] {
   opacity: 0;
 }
-.piha #coast {
+.piha #coast,
+.nyc #city {
   opacity: 1;
 }
 h1 span:last-child {
@@ -350,11 +353,15 @@ h1 span:last-child {
   color: #984600;
 }
 .piha figure {
+  width: min(39vw, 64vh);
   left: 25%;
   top: 49%;
 }
 .piha .copy {
-  left: 49%;
+  width: max-content;
+  right: var(--margin);
+  left: auto;
+  text-align: right;
   top: auto;
   bottom: 52%;
 }
@@ -363,24 +370,21 @@ h1 span:last-child {
     --stacked: 1;
   }
   .piha figure {
-    left: 43%;
+    width: min(76vw, 43vh);
+    left: 45%;
     top: 28%;
   }
   .piha .copy {
-    left: var(--margin);
+    left: auto;
     top: 51%;
     bottom: auto;
   }
 }
 
-#sunset {
+.photo-piha {
   width: 100%;
   left: 0;
   top: -32.57%;
-  opacity: 0;
-}
-.piha #sunset {
-  opacity: 1;
 }
 .round:disabled {
   pointer-events: none;
@@ -395,5 +399,94 @@ h1 span:last-child {
   }
   .piha .copy p {
     font-size: min(2vw, 4vh);
+  }
+}
+
+.photo-nyc {
+  width: 100%;
+  left: 0;
+  top: -16%;
+  filter: brightness(1.17) contrast(1.085) saturate(0.86);
+}
+main,
+.copy p,
+.copy p span,
+.where time,
+.where span,
+.num,
+.round {
+  transition:
+    color 0.72s ease,
+    border-color 0.72s ease;
+}
+.nyc {
+  color: #fff6e8;
+}
+.nyc .copy p,
+.nyc .where time {
+  color: #e1dcd9;
+}
+.nyc .num,
+.nyc .where span,
+.nyc .copy p span {
+  color: #c2bfca;
+}
+.nyc h1 span:last-child,
+.nyc a:hover {
+  color: #ffb45e;
+}
+.nyc .round {
+  border-color: #fff2d982;
+}
+.nyc .round:hover {
+  color: #171621;
+  background: #ffcb86;
+}
+.nyc :focus-visible {
+  outline-color: #ffcb86;
+}
+.nyc figure {
+  width: min(26vw, 45vh);
+  left: 50%;
+  top: 62%;
+}
+.nyc .copy {
+  width: max-content;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  text-align: center;
+  top: 8%;
+}
+.copy p,
+.social {
+  width: max-content;
+}
+.piha .copy > :is(p, nav) {
+  margin-left: auto;
+}
+.nyc .copy > :is(p, nav) {
+  margin-inline: auto;
+}
+@media (max-height: 555px) and (orientation: landscape) {
+  .nyc .copy {
+    top: 3%;
+  }
+  .nyc .copy h1 {
+    font-size: min(7.5vw, 12vh);
+  }
+  .nyc figure {
+    top: 59%;
+    width: min(26vw, 41vh);
+  }
+}
+@media (max-width: 740px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+  .nyc figure {
+    width: min(56vw, 32vh);
+    top: 55%;
+  }
+  .nyc .copy {
+    top: 10%;
+    bottom: auto;
   }
 }
