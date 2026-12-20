@@ -1,3 +1,4 @@
+import { createIsland, waterline } from './island'
 import { createForest } from './forest'
 import { createCity } from './city'
 import { drawPiha, shore } from './piha'
@@ -14,8 +15,11 @@ export function mountHorizon(page, navigate, unlock) {
   const forestCanvas = $('#forest')
   const forest = createForest(forestCanvas)
   const atForest = () => page.classList.contains('forest')
-  const ambient = () => atCity() || atForest()
-  const layers = [canvas, coast, cityCanvas, forestCanvas]
+  const islandCanvas = $('#island')
+  const island = createIsland(islandCanvas)
+  const atIsland = () => page.classList.contains('island')
+  const ambient = () => atCity() || atForest() || atIsland()
+  const layers = [canvas, coast, cityCanvas, forestCanvas, islandCanvas]
   const photos = page.querySelectorAll('figure img')
   const atCity = () => page.classList.contains('nyc')
   const controller = new AbortController()
@@ -78,7 +82,7 @@ export function mountHorizon(page, navigate, unlock) {
     // bounds separate for animation and hit testing.
     const index = Number(page.dataset.index)
     const referenceHeight = (A * 962) / 1024
-    const originalOffset = [18 / 962, 470 / 1443, 0.16, 0][index] * referenceHeight
+    const originalOffset = [18 / 962, 470 / 1443, 0.16, 0, 0][index] * referenceHeight
     const sourceHeight = A * (index === 0 ? 1021 / 1024 : 4 / 3)
     const anchor = parseFloat(getComputedStyle(photos[index]).objectPosition.split(' ')[1]) / 100
     geom = {
@@ -316,6 +320,7 @@ export function mountHorizon(page, navigate, unlock) {
   }
 
   function draw() {
+    if (atIsland()) return island(geom, px, py, waves, now)
     if (atForest()) return forest(geom, px, py, waves, now)
     if (atCity()) return city.render(geom, px, py, waves, now)
     if (atBeach()) return drawPiha(ctx, geom, px, py, waves, now)
@@ -592,8 +597,11 @@ export function mountHorizon(page, navigate, unlock) {
       dy = before.Y + before.B / 2 - Y - geom.B / 2
     const crossing = Math.abs(dx) > W * 0.2 || Math.abs(dy) > H * 0.15
     const cityFlight = before.index === 2 || atCity()
+    const forestIsland = (atIsland() && before.index === 3) || (atForest() && before.index === 4)
     const arcHeight =
-      H * (crossing ? (mobile ? 0.04 : cityFlight ? 0.07 : H < 500 ? 0.105 : 0.155) : 0.025)
+      mobile && forestIsland
+        ? -H * 0.055
+        : H * (crossing ? (mobile ? 0.04 : cityFlight ? 0.07 : H < 500 ? 0.105 : 0.155) : 0.025)
     const coastCity = cityFlight && (before.index === 1 || atBeach())
     const forestFlight = atForest() || before.index === 3
     const duration = 1220
@@ -632,7 +640,8 @@ export function mountHorizon(page, navigate, unlock) {
       const bow = coastCity && !mobile ? W * 0.045 * height : 0
       const tx = mobile ? mix(textX, W * 0.705 - copyX - copyW / 2, bend) : textX + bow
       const returning = forestFlight && !cityFlight && !mobile
-      const ty = textY - height * (returning ? H * 0.293 : arcHeight)
+      const ty =
+        mobile && forestIsland ? textY : textY - height * (returning ? H * 0.315 : arcHeight)
       copyPath.push({
         translate: tx + 'px ' + ty + 'px',
         scale: String(mix(1, textScale, bend)),
@@ -653,6 +662,20 @@ export function mountHorizon(page, navigate, unlock) {
       }
     })
     animate($('figure'), arc)
+    if (atIsland())
+      animate(
+        $('.fiona'),
+        [{ opacity: 0 }, { opacity: 0, offset: 0.68 }, { opacity: 1 }],
+        0,
+        'linear',
+      )
+    else if ($('.fiona'))
+      animate(
+        $('.fiona'),
+        [{ opacity: 1 }, { opacity: 0, offset: 0.28 }, { opacity: 0 }],
+        0,
+        'linear',
+      )
     // Use elapsed time here. The frame moves fastest at the apex, so its
     // easing would compress the dissolve into just a few frames.
     const top = Math.max(before.index, geom.index)
@@ -831,6 +854,10 @@ export function mountHorizon(page, navigate, unlock) {
     const x = e.clientX - rect.left,
       y = e.clientY - rect.top
     if (e.target.closest('button,a,footer')) return null
+    if (atIsland())
+      return !e.target.closest('figure,.copy') && y > waterline(geom, x)
+        ? { x, y, start: performance.now() }
+        : null
     if (atForest())
       return e.target.closest('figure,.copy') ? null : { x, y, start: performance.now() }
     if (atCity())

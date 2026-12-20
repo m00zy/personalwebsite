@@ -1,3 +1,4 @@
+import { FionaNote } from './fiona'
 import { useLayoutEffect, useRef, useState, useCallback } from 'react'
 import { Arrow } from './icons'
 import { github, linkedin, business } from '../links'
@@ -40,6 +41,7 @@ export default function Root() {
       <canvas id="coast" aria-hidden="true" />
       <canvas id="city" aria-hidden="true" />
       <canvas id="forest" aria-hidden="true" />
+      <canvas id="island" aria-hidden="true" />
       <div className="copy">
         <h1 aria-label="Maxwell Zhu">
           {Array.from('Maxwell Zhu.', (letter, i) => (
@@ -76,6 +78,9 @@ export default function Root() {
             src={scene.image}
           />
         ))}
+        {(scenes[index].id === 'island' || (moving && scenes[previous].id === 'island')) && (
+          <FionaNote />
+        )}
       </figure>
       <footer>
         <div className="switch">

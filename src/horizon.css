@@ -572,3 +572,76 @@ h1 span {
 figure img {
   will-change: opacity;
 }
+
+#island {
+  opacity: 0;
+}
+.island #island {
+  opacity: 1;
+}
+.island {
+  color: #fffdf5;
+}
+.island .copy p,
+.island .where time {
+  color: #e4f6fa;
+}
+.island .num,
+.island .where span,
+.island .copy p span {
+  color: #bddde5;
+}
+.island h1 span:last-child,
+.island a:hover {
+  color: #ff6869;
+}
+.island .round {
+  border-color: #e2fbff88;
+}
+.island .round:hover {
+  color: #0c394c;
+  background: #fff;
+}
+.island :focus-visible {
+  outline-color: white;
+}
+.island figure {
+  width: min(41vw, 68vh);
+  aspect-ratio: 4/3;
+  left: 72%;
+  top: 36%;
+}
+.island .copy {
+  top: 51%;
+}
+.fiona {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (max-height: 555px) and (orientation: landscape) {
+  .island .copy {
+    top: 41%;
+  }
+  .island figure {
+    top: 35%;
+    width: min(39vw, 64vh);
+  }
+}
+@media (max-width: 740px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+  .island figure {
+    width: min(85vw, 53vh);
+    left: 52%;
+    top: 26%;
+  }
+  .island .copy {
+    top: 51%;
+  }
+}
+
+figure:has(.fiona),
+.fiona {
+  overflow: visible;
+}

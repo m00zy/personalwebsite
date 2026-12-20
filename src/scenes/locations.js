@@ -1,3 +1,4 @@
+import kayak from '../assets/goat-island.webp'
 import portrait from '../assets/maxwell.webp'
 import sunset from '../assets/piha.webp'
 import forest from '../assets/forest.webp'
@@ -39,5 +40,14 @@ export const scenes = [
     coords: '35°36′03″ S  173°31′38″ E',
     image: forest,
     alt: 'Maxwell photographing the towering trunk and sunlit canopy of Tāne Mahuta',
+  },
+  {
+    id: 'island',
+    name: 'Goat Island',
+    date: '2025-12',
+    month: 'December 2025',
+    coords: '36°16′00″ S  174°47′43″ E',
+    image: kayak,
+    alt: 'Fiona and Maxwell paddling a clear kayak off Goat Island',
   },
 ]
