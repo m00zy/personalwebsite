@@ -656,8 +656,7 @@ export function mountHorizon(page, navigate, unlock) {
         t === 1 ? 0 : Math.sin(t * Math.PI * 2) * (atBeach() ? -3 : 3) * (coastCity ? -1 : 1)
       return {
         height: A * ratio + 'px',
-        translate: fx + 'px ' + fy + 'px',
-        transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${scale})`,
+        transform: `translate(${fx}px, ${fy}px) translate(-50%, -50%) rotate(${rotation}deg) scale(${scale})`,
         boxShadow: `0 ${12 + 33 * height}px ${36 + 39 * height}px rgba(38,62,85,${9 / 255 + 0.18 * height})`,
       }
     })
