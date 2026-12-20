@@ -1,0 +1,623 @@
+export function mountHorizon(page, detailed, toggle) {
+  const $ = (selector) => page.querySelector(selector)
+  const canvas = $('canvas'),
+    c = canvas.getContext('2d')
+  const controller = new AbortController()
+  function listen(target, type, handler, options = {}) {
+    target.addEventListener(type, handler, { ...options, signal: controller.signal })
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+  let geom,
+    frame,
+    tx = 0,
+    ty = 0,
+    px = 0,
+    py = 0
+  const mix = (a, b, t) => a + (b - a) * t,
+    clamp = (v) => Math.max(0, Math.min(1, v))
+  const smooth = (t) => clamp(t) ** 2 * (3 - 2 * clamp(t))
+  let waves = [],
+    now = 0
+  const reflection = document.createElement('canvas'),
+    mirror = reflection.getContext('2d')
+  function spline(arr, t) {
+    let k = clamp(t) * (arr.length - 1),
+      i = Math.floor(k),
+      s = k - i
+    const a = arr[Math.max(0, i - 1)],
+      b = arr[i],
+      d = arr[Math.min(arr.length - 1, i + 1)],
+      e = arr[Math.min(arr.length - 1, i + 2)]
+    return b + 0.5 * s * (d - a + s * (2 * a - 5 * b + 4 * d - e + s * (3 * (b - d) + e - a)))
+  }
+  function resize() {
+    const box = page.getBoundingClientRect(),
+      pic = $('figure').getBoundingClientRect()
+    const W = box.width,
+      H = box.height,
+      X = pic.left - box.left,
+      Y = pic.top - box.top,
+      A = pic.width,
+      B = pic.height
+    const scale = Math.min(2.5, Math.max(1.65, devicePixelRatio))
+    canvas.width = Math.round(W * scale)
+    canvas.height = Math.round(H * scale)
+    c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
+    reflection.width = canvas.width
+    reflection.height = canvas.height
+    geom = { W, H, X, Y, A, B, mobile: X < A * 0.81 }
+    draw()
+  }
+  // Edges are specified in coordinates of the rectangular crop. The first
+  // sample of each curve touches a feature of the photograph at that edge.
+  function atmosphere(W, H, X, Y, A, B, mobile) {
+    const sea = Y + B * 0.698
+    let seed = 2424
+    const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+    const sky = c.createLinearGradient(0, 0, 0, sea)
+    sky.addColorStop(0, '#86b9ed')
+    sky.addColorStop(0.34, '#cbe4fb')
+    sky.addColorStop(0.88, '#f4fafc')
+    c.fillStyle = sky
+    c.fillRect(0, 0, W, sea)
+    // Swept layers of high cloud, with thin trailing edges.
+    for (let j = 0; j < 9; j++) {
+      const a = rand() * 8,
+        y0 = (j * 0.061 - 0.08) * sea
+      const cloud = (t, k) =>
+        y0 +
+        sea *
+          (0.06 * Math.sin(t * 6 + a) +
+            0.019 * Math.cos(t * 17 + a) +
+            0.007 * Math.sin(t * 37 + a) +
+            0.014 * k +
+            0.008 * k * Math.sin(t * 9 + a) +
+            0.012 * py)
+      for (let k = 0; k < 4; k++) {
+        c.beginPath()
+        for (let l = 0; l <= 200; l++) {
+          let t = l / 200
+          c.lineTo(t * W, cloud(t + px * 0.009, k))
+        }
+        c.strokeStyle = k === 0 ? '#ffffffcb' : '#ffffff7c'
+        c.lineWidth = 0.8
+        c.stroke()
+        c.lineTo(W, sea)
+        c.lineTo(0, sea)
+        c.closePath()
+        const veil = c.createLinearGradient(0, y0 - 0.055 * sea, 0, y0 + 0.19 * sea)
+        veil.addColorStop(0, k === 0 ? '#ffffff66' : '#ffffff27')
+        veil.addColorStop(1, '#ffffff00')
+        c.fillStyle = veil
+        c.fill()
+      }
+    }
+    // A distant snowfield runs the full width, including behind the print.
+    const peaks = mobile
+      ? [0.48, 0.52, 0.47, 0.38, 0.43, 0.34, 0.44, 0.38, 0.43, 0.34, 0.4, 0.29, 0.41, 0.46]
+      : [
+          0.21, 0.26, 0.23, 0.33, 0.32, 0.38, 0.44, 0.37, 0.32, 0.29, 0.31, 0.22, 0.235, 0.149,
+          0.21, 0.164, 0.243, 0.194, 0.216, 0.135, 0.206, 0.225, 0.31, 0.262,
+        ]
+    const far = (t) => {
+      const x = t + 0.005 * px
+      const distance = Math.max(X - t * W, t * W - X - A, 0)
+      const reach = Math.min(A * 0.37, (t * W < X ? X : W - X - A) * 0.89)
+      const u = clamp(distance / reach)
+      const natural =
+        H *
+        (spline(peaks, x) +
+          0.006 * py +
+          0.009 * Math.sin(112 * x) +
+          0.004 * Math.cos(313 * x) +
+          0.003 * Math.sin(603 * x) +
+          0.0016 * Math.cos(1417 * x))
+      // Anchor the far snowline to each side, independent of camera position.
+      const slope =
+        Y +
+        B *
+          ((t * W < X ? 0.17 : 0.24) -
+            0.3 * u +
+            0.028 * Math.sin(11 * u) +
+            0.009 * Math.sin(47 * u) +
+            0.006 * Math.cos(95 * u))
+      return mix(slope, natural, smooth(u))
+    }
+    c.save()
+    c.beginPath()
+    for (let i = 0; i <= W; i++) c.lineTo(i, far(i / W))
+    c.strokeStyle = '#91b4d3'
+    c.lineWidth = 1
+    c.stroke()
+    c.lineTo(W, sea)
+    c.lineTo(0, sea)
+    c.closePath()
+    const wash = c.createLinearGradient(0, H * 0.13, 0, sea)
+    wash.addColorStop(0, '#eef8ff')
+    wash.addColorStop(0.48, '#bcd5e9')
+    wash.addColorStop(1, '#eff7fb')
+    c.fillStyle = wash
+    c.fill()
+    c.clip()
+    for (let i = 0; i < W + 110; i += 4 + rand() * 12) {
+      let top = far(i / W),
+        drop = H * (0.04 + rand() * 0.16),
+        run = (rand() - 0.74) * drop
+      let spread = 6 + rand() * 28
+      for (let k = 0; k < 3; k++) {
+        c.beginPath()
+        c.moveTo(i, top - 4)
+        for (let r = 1; r <= 16; r++)
+          c.lineTo(i + (run * r) / 16 + rand() * 6, top + (drop * r) / 16)
+        for (let r = 16; r >= 0; r--)
+          c.lineTo(
+            i + (run * r) / 16 + (1 - r / 16) * spread * (k === 0 ? -1 : 1) * rand(),
+            top + (drop * r) / 16,
+          )
+        c.fillStyle = ['#709dc548', '#ffffffa0', '#ffffff9a'][k]
+        c.fill()
+      }
+    }
+    for (let k = 0; k < 15; k++) {
+      c.beginPath()
+      for (let i = 0; i <= W; i += 2)
+        c.lineTo(i, far(i / W + k * 0.0017) + H * k * (0.008 + 0.002 * Math.sin((i / W) * 38)))
+      c.strokeStyle = k % 3 ? '#ffffffa1' : '#729dc54a'
+      c.lineWidth = 0.7
+      c.stroke()
+    }
+    c.restore()
+    // A pale wash in the sky behind the type.
+    c.save()
+    c.translate(W * 0.19, H * (mobile ? 0.22 : 0.35))
+    c.scale(W * (mobile ? 1.1 : 0.47), H * (mobile ? 0.215 : 0.34))
+    const clear = c.createRadialGradient(0, 0, 0.24, 0, 0, 1)
+    clear.addColorStop(0, '#f5fafffc')
+    clear.addColorStop(0.54, '#f5faffcd')
+    clear.addColorStop(1, '#f5faff00')
+    c.fillStyle = clear
+    c.fillRect(-1, -1, 2, 2)
+    c.restore()
+  }
+  function lake(W, H, X, Y, A, B) {
+    const sy = Y + B * 0.698,
+      deep = H - sy
+    const d = canvas.width / W
+    let seed = 9435
+    const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+    const water = c.createLinearGradient(0, sy, 0, H)
+    water.addColorStop(0, '#b9dbe4')
+    water.addColorStop(0.58, '#d2ebf0')
+    water.addColorStop(1, '#a4cbd8')
+    c.fillStyle = water
+    c.fillRect(0, sy, W, deep)
+    const sample = Math.min(sy, deep * 1.05)
+    mirror.clearRect(0, 0, reflection.width, reflection.height)
+    mirror.drawImage(canvas, 0, (sy - sample) * d, W * d, sample * d, 0, 0, W * d, sample * d)
+    c.save()
+    for (let k = 0; k < deep; k += 1.6) {
+      const t = k / deep,
+        shift = (rand() - 0.5) * W * (0.005 + t * 0.085)
+      c.globalAlpha = (0.59 - 0.47 * t) * (0.81 + 0.19 * rand())
+      c.drawImage(reflection, 0, (sample * (1 - t) - 1) * d, W * d, 1.75 * d, shift, sy + k, W, 1.9)
+    }
+    c.restore()
+    const haze = c.createLinearGradient(0, sy, 0, H)
+    haze.addColorStop(0, '#c9ecf000')
+    haze.addColorStop(0.46, '#dbf1f34a')
+    haze.addColorStop(1, '#e4f4fc00')
+    c.fillStyle = haze
+    c.fillRect(0, sy, W, deep)
+    for (let k = 0; k < W * 0.95; k++) {
+      const u = rand(),
+        v = rand(),
+        x = W * u,
+        y = sy + deep * v ** 1.36
+      c.beginPath()
+      c.moveTo(x, y)
+      const length = (0.003 + rand() ** 3 * 0.096) * W * (0.5 + v)
+      c.lineTo(x + length, y + (rand() - 0.5) * 1.6)
+      c.strokeStyle = k % 3 ? '#ffffff91' : '#699ead55'
+      c.lineWidth = 0.36 + rand() * 1.27
+      c.stroke()
+    }
+    // Low moraine contours frame the two bottom corners.
+    for (let s of [-1, 1]) {
+      const reach = (s < 0 ? 0.53 : 0.43) * W
+      for (let k = 0; k < 33; k++) {
+        c.beginPath()
+        for (let i = 0; i <= 180; i++) {
+          const u = i / 180,
+            x = s < 0 ? u * reach : W - u * reach
+          const y =
+            sy +
+            deep *
+              ((s < 0 ? 0.51 : 0.39) +
+                0.69 * u +
+                0.018 * k +
+                0.042 * Math.sin(u * 11 + s + k * 0.064) +
+                0.008 * Math.sin(u * 54 + k * 0.16) +
+                0.004 * Math.sin(139 * u) +
+                0.012 * py)
+          c.lineTo(x, y)
+        }
+        c.lineTo(s < 0 ? reach : W - reach, H + 40)
+        c.lineTo(s < 0 ? 0 : W, H + 40)
+        c.closePath()
+        c.fillStyle = k === 0 ? '#aac6d4' : '#e0f1f61f'
+        c.fill()
+        c.strokeStyle = k % 6 ? '#5a849f78' : '#5d8095b0'
+        c.lineWidth = k % 6 ? 0.6 : 1.15
+        c.stroke()
+      }
+    }
+    const base = c.createLinearGradient(0, sy + 0.42 * deep, 0, H)
+    base.addColorStop(0, '#edf7fb00')
+    base.addColorStop(0.76, '#edf7fbe0')
+    base.addColorStop(1, '#edf7fb92')
+    c.fillStyle = base
+    c.fillRect(0, sy, W, deep)
+  }
+
+  function draw() {
+    const { W, H, X, Y, A, B, mobile } = geom
+    c.clearRect(0, 0, W, H)
+    c.lineJoin = 'round'
+    c.lineCap = 'round'
+    if (detailed) atmosphere(W, H, X, Y, A, B, mobile)
+    function side(dir) {
+      const left = dir < 0,
+        x0 = left ? X : X + A,
+        len = left ? X : W - X - A
+
+      const width = clamp(W / 1450) * 0.25 + 0.75
+      const steps = Math.max(150, Math.ceil(len / 1.7))
+      const edge = (y) => Y + B * y
+      const xAt = (t) => x0 + dir * t * len
+      const variable = (t, h) =>
+        Math.sin(t * 3.14) * (0.04 * py + 0.026 * px * Math.cos(t * 4 + h * 3))
+      function curve(fn, color, weight = 1, fill = null, base = 0.702) {
+        c.beginPath()
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps,
+            x = xAt(t),
+            y = edge(fn(t))
+          if (!i) c.moveTo(x0 - dir * 1.5, y)
+          c.lineTo(x, y)
+        }
+        if (color) {
+          c.lineWidth = weight * width
+          c.strokeStyle = color
+          c.stroke()
+        }
+        if (fill) {
+          c.lineTo(xAt(1), edge(base))
+          c.lineTo(x0 - dir, edge(base))
+          c.closePath()
+          c.fillStyle = fill
+          c.fill()
+        }
+      }
+      function lakeLine(t) {
+        return 0.692 + (left ? 0.017 : -0.006) * t + 0.003 * Math.sin(t * 6.28)
+      }
+      function rough(t) {
+        return (
+          Math.sin(32 * t) * 0.012 +
+          Math.sin(76 * t) * 0.004 +
+          Math.sin(140 * t) * 0.003 +
+          Math.sin(t * 290) * 0.0016
+        )
+      }
+      {
+        const wide = left && !mobile
+        const layers = wide
+          ? [
+              [
+                0.216, 0.294, 0.39, 0.439, 0.52, 0.46, 0.591, 0.644, 0.616, 0.535, 0.577, 0.494,
+                0.449, 0.52, 0.424, 0.356,
+              ],
+              [
+                0.401, 0.422, 0.508, 0.546, 0.52, 0.601, 0.631, 0.66, 0.648, 0.614, 0.559, 0.602,
+                0.529, 0.51, 0.455,
+              ],
+              [
+                0.503, 0.55, 0.619, 0.6, 0.642, 0.675, 0.678, 0.67, 0.669, 0.644, 0.619, 0.626,
+                0.568, 0.553,
+              ],
+              [0.605, 0.619, 0.648, 0.689, 0.688, 0.699, 0.696, 0.68, 0.652, 0.639, 0.638],
+            ]
+          : left
+            ? [
+                [0.216, 0.265, 0.363, 0.35, 0.298],
+                [0.401, 0.442, 0.423, 0.493, 0.456],
+                [0.503, 0.553, 0.597, 0.565],
+                [0.605, 0.635, 0.624, 0.608],
+              ]
+            : [
+                [0.349, 0.38, 0.352, 0.269, 0.22],
+                [0.456, 0.494, 0.473, 0.394, 0.329],
+                [0.578, 0.533, 0.474, 0.465],
+                [0.623, 0.626, 0.562, 0.53],
+              ]
+        const colors = ['#dcebf5', '#c4d9e9', '#a3bdcf', '#809fb3']
+        const edges = ['#8cb2d0', '#789bb9', '#597e9c', '#476c83']
+        const horizon = (t) => (left ? lakeLine(t) : 0.692 + 0.017 * t)
+        const end = horizon(1)
+
+        let seed = left ? 635 : 125
+        const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+        function jag(t, i) {
+          const z = t * (wide ? 1 : 0.37)
+          return (
+            (0.011 * Math.sin(z * 92 + 7 * i) +
+              0.006 * Math.sin(189 * z + i) +
+              0.004 * Math.sin(353 * z + 13 * i) +
+              0.003 * Math.sin(z * 551 + 8 * i) +
+              0.002 * Math.sin(z * 1041)) *
+            smooth(t * 12)
+          )
+        }
+        if (detailed) {
+          const far = wide
+            ? [
+                0.216, 0.245, 0.34, 0.305, 0.36, 0.459, 0.411, 0.448, 0.491, 0.504, 0.455, 0.4,
+                0.419, 0.341, 0.258,
+              ]
+            : [layers[0][0], 0.274, 0.231, 0.304, 0.185]
+          const distance = (t) => spline(far, t) + jag(t, 5) + variable(t, 1) * 0.22
+          curve(distance, '#a5c2d8', 0.84, '#e4f0f9', 0.69)
+          for (let k = 1; k < 5; k++)
+            curve(
+              (t) => distance(t) + 0.012 * k + 0.006 * Math.sin(t * 34 + k) * smooth(t * 7),
+              '#ffffffbe',
+              1,
+            )
+        }
+        layers.forEach((line, i) => {
+          function mountain(t) {
+            const mod = wide ? rough(t + i) * 0.87 : rough(t * 0.36 + i) * 0.66
+            return Math.min(
+              horizon(t),
+              spline(line, t) +
+                (detailed ? jag(t, i) * (1 - i * 0.22) : 0) +
+                mod * smooth(t * 8) +
+                variable(t, i) * (0.8 - i * 0.22),
+            )
+          }
+          c.beginPath()
+          c.moveTo(x0 - dir, edge(mountain(0)))
+          for (let k = 0; k <= steps; k++) c.lineTo(xAt(k / steps), edge(mountain(k / steps)))
+          c.lineTo(xAt(1), edge(end))
+          for (let k = steps; k >= 0; k--) c.lineTo(xAt(k / steps), edge(horizon(k / steps)))
+          c.lineTo(x0 - dir, edge(0.692))
+          c.closePath()
+          const grad = c.createLinearGradient(0, edge(0.21), 0, edge(0.708))
+          grad.addColorStop(0, colors[i])
+          grad.addColorStop(1, ['#f0f7fb', '#e4eff6', '#d2e3ed', '#afc9d8'][i])
+          c.fillStyle = grad
+          c.fill()
+
+          if (detailed) {
+            c.save()
+            c.clip()
+            const snow = i < 2
+            const count = Math.ceil(len / (mobile ? 8 : 12))
+            // Draw branching snow gullies between sloping rocky faces.
+            for (let j = -4; j < count + 4; j++) {
+              const t = (j + random() * 0.53) / count,
+                start = mountain(t)
+              const slope = (mountain(t + 0.01) - mountain(t - 0.01)) * 12
+              const span = (0.042 + 0.13 * random()) * (1 - 0.17 * i)
+              const dx = ((0.15 + random() * 0.7 + slope) * span * B) / len
+              const w = ((0.005 + random() * 0.032) * B) / len
+              const pts = []
+              for (let k = 0; k <= 14; k++) {
+                const u = k / 14
+                pts.push([
+                  t + dx * u + ((random() - 0.5) * 0.011 * B) / len,
+                  start + u * span - 0.006,
+                ])
+              }
+              for (let flank of [-1, 1]) {
+                c.beginPath()
+                for (let k = 0; k <= 14; k++) {
+                  const [x, y] = pts[k]
+                  c.lineTo(xAt(x), edge(y))
+                }
+                for (let k = 14; k >= 0; k--) {
+                  const [x, y] = pts[k]
+                  c.lineTo(xAt(x + flank * w * (0.3 + random()) * (1 - k / 14)), edge(y))
+                }
+                c.fillStyle =
+                  flank === 1
+                    ? snow
+                      ? '#6089aa35'
+                      : '#375f7b26'
+                    : i === 0
+                      ? '#ffffffdd'
+                      : i === 1
+                        ? '#f5ffff9a'
+                        : '#e4f4ff40'
+                c.fill()
+              }
+            }
+            for (let k = 1; k <= 6; k++) {
+              curve(
+                (t) =>
+                  mountain(t) +
+                  0.009 * k +
+                  0.006 * k * Math.sin(t * (wide ? 26 : 7) + k * 0.08) * 0.64,
+                k % 2 ? '#ffffff73' : '#416d923c',
+                0.67,
+              )
+            }
+            c.restore()
+          }
+          curve(mountain, edges[i], i === 0 ? 1.05 : 1.23)
+        })
+        if (detailed) return
+        const water = c.createLinearGradient(0, edge(0.688), 0, edge(1.035))
+        water.addColorStop(0, '#9bc7d2b5')
+        water.addColorStop(0.32, '#bedee573')
+        water.addColorStop(1, '#e1f5f800')
+        curve(horizon, '#578295', 1.06, water, 1.04)
+
+        for (let j = 1; j <= 4; j++)
+          curve(
+            (t) => horizon(t) + 0.006 * j * j + 0.003 * Math.sin(t * 7 + j) * smooth(t * 4),
+            'rgba(72,137,150,' + (0.6 - j * 0.12) + ')',
+            0.92,
+          )
+        for (let j = 1; j <= (detailed ? Math.ceil(len * 0.32) : 42); j++) {
+          const rand = (k) => Math.abs(Math.sin(j * 199 + k * 77) * 517.13) % 1
+          const t = rand(1),
+            v = rand(2)
+          const y = edge(horizon(t) + 0.014 + 0.22 * v * v)
+          c.strokeStyle = j % 4 ? 'rgba(41,118,138,' + 0.33 * (1 - v) + ')' : '#ffffffba'
+          c.lineWidth = j % 4 ? 0.68 : 1.4
+          c.beginPath()
+          c.moveTo(xAt(t), y)
+          c.lineTo(
+            xAt(
+              Math.min(
+                1,
+                t + (detailed ? 0.004 + 0.09 * rand(4) : 0.03 + 0.23 * rand(4)) * (wide ? 1 : 1.9),
+              ),
+            ),
+            y - 0.32,
+          )
+          c.stroke()
+        }
+      }
+    }
+
+    side(-1)
+    side(1)
+    if (detailed) lake(W, H, X, Y, A, B)
+    c.save()
+    c.beginPath()
+    c.rect(0, Y + 0.695 * B, W, detailed ? H : B * 0.31)
+    c.clip()
+    for (const w of waves) {
+      const age = (now - w.start) / 1900
+      for (let i = 0; i < 6; i++) {
+        const r = (1 - (1 - age) ** 2) * B * 0.67 - i * B * 0.044
+        if (r <= 0) continue
+        c.beginPath()
+        c.ellipse(w.x, w.y, r, r * 0.16, 0, 0, 2 * Math.PI)
+        c.strokeStyle = i % 2 ? '#528ea2' : '#ffffff'
+        c.globalAlpha = (1 - age) ** 1.4 * (i % 2 ? 0.65 : 1)
+        c.lineWidth = i % 2 ? 1.2 : 2.1
+        c.stroke()
+      }
+    }
+    c.restore()
+    if (!mobile) {
+      // Keep enough paper clear to read the name and links.
+      const copy = $('.copy').getBoundingClientRect(),
+        b = page.getBoundingClientRect()
+      const base = copy.bottom - b.top - 10
+      c.save()
+      if (!detailed) c.globalCompositeOperation = 'destination-out'
+      c.translate(0.216 * W, base - 0.081 * H)
+      c.scale(0.335 * W, 0.211 * H)
+      const fog = c.createRadialGradient(0, 0, 0.38, 0, 0, 1)
+      fog.addColorStop(0, '#f5faff')
+      fog.addColorStop(0.23, '#f5faffdf')
+      fog.addColorStop(1, '#f5faff00')
+      c.fillStyle = fog
+      c.fillRect(-1, -1, 2, 2)
+      c.restore()
+    }
+  }
+  listen(window, 'keydown', (e) => {
+    if (['ArrowRight', 'ArrowLeft'].includes(e.key)) {
+      e.preventDefault()
+      toggle()
+    }
+  })
+  let down
+  listen(
+    page,
+    'touchstart',
+    (e) => {
+      down = e.touches[0]
+      tilt((down.clientX / innerWidth) * 2 - 1, (down.clientY / innerHeight) * 2 - 1)
+    },
+    { passive: true },
+  )
+  listen(
+    page,
+    'touchmove',
+    (e) => {
+      const u = e.touches[0]
+      if (u) tilt((u.clientX / innerWidth) * 2 - 1, (u.clientY / innerHeight) * 2 - 1)
+    },
+    { passive: true },
+  )
+  listen(page, 'touchend', (e) => {
+    const u = e.changedTouches[0]
+    tilt(0, 0)
+    if (down && Math.abs(u.clientX - down.clientX) > 65 && Math.abs(u.clientY - down.clientY) < 44)
+      toggle()
+    down = null
+  })
+  function tick() {
+    now = performance.now()
+    waves = waves.filter((w) => now - w.start < 1900)
+    frame = null
+    px += (tx - px) * 0.12
+    py += (ty - py) * 0.12
+    draw()
+    if (waves.length || Math.abs(px - tx) + Math.abs(py - ty) > 0.012)
+      frame = requestAnimationFrame(tick)
+  }
+  function tilt(x, y) {
+    if (reduce.matches) return
+    tx = x
+    ty = y
+    if (!frame) frame = requestAnimationFrame(tick)
+  }
+
+  function waterPoint(e) {
+    const { W, Y, B, X, A } = geom,
+      rect = page.getBoundingClientRect()
+    const x = e.clientX - rect.left,
+      y = e.clientY - rect.top
+    if (e.target.closest('button,a,footer,header')) return null
+    if (x >= X && x <= X + A && y <= Y + B) {
+      if (y > Y + B * 0.65 && y < Y + B * 0.81 && x < X + A * 0.36)
+        return { x: X - 3, y: Y + B * 0.775, start: performance.now() }
+      return null
+    }
+    if (y < Y + B * 0.67 || y > (detailed ? geom.H * 0.92 : Y + B * 1.05)) return null
+    return {
+      x: Math.max(0, Math.min(W, x)),
+      y: Math.max(Y + B * 0.724, Math.min(detailed ? geom.H * 0.91 : Y + B * 0.926, y)),
+      start: performance.now(),
+    }
+  }
+  listen(page, 'pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return
+    page.style.cursor = waterPoint(e) && !reduce.matches ? 'crosshair' : ''
+    tilt((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1)
+  })
+  listen(page, 'pointerdown', (e) => {
+    const point = waterPoint(e)
+    if (!point || reduce.matches) return
+    waves = [...waves.slice(-3), point]
+    if (!frame) frame = requestAnimationFrame(tick)
+  })
+  listen(page, 'pointerleave', () => tilt(0, 0))
+  listen(window, 'resize', resize)
+  resize()
+  document.fonts.ready.then(() => {
+    if (!controller.signal.aborted) resize()
+  })
+  return () => {
+    controller.abort()
+    cancelAnimationFrame(frame)
+    page.style.cursor = ''
+  }
+}
