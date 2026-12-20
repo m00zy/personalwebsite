@@ -1,3 +1,4 @@
+import { createForest } from './forest'
 import { createCity } from './city'
 import { drawPiha, shore } from './piha'
 
@@ -10,7 +11,11 @@ export function mountHorizon(page, navigate, unlock) {
     c = canvas.getContext('2d')
   const cityCanvas = $('#city')
   const city = createCity(cityCanvas)
-  const layers = [canvas, coast, cityCanvas]
+  const forestCanvas = $('#forest')
+  const forest = createForest(forestCanvas)
+  const atForest = () => page.classList.contains('forest')
+  const ambient = () => atCity() || atForest()
+  const layers = [canvas, coast, cityCanvas, forestCanvas]
   const photos = page.querySelectorAll('figure img')
   const atCity = () => page.classList.contains('nyc')
   const controller = new AbortController()
@@ -57,7 +62,7 @@ export function mountHorizon(page, navigate, unlock) {
     for (const context of [c, ctx])
       context.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
     draw()
-    resumeCity()
+    resumeAmbient()
   }
   function measure() {
     const box = page.getBoundingClientRect(),
@@ -68,8 +73,18 @@ export function mountHorizon(page, navigate, unlock) {
       Y = pic.top - box.top,
       A = pic.width,
       B = pic.height
+    // The ridge, shoreline and skyline samples use the original 1024 × 962 frame.
+    // Translate its origin by the change in crop, keeping the actual frame
+    // bounds separate for animation and hit testing.
+    const index = Number(page.dataset.index)
+    const referenceHeight = (A * 962) / 1024
+    const originalOffset = [18 / 962, 470 / 1443, 0.16, 0][index] * referenceHeight
+    const sourceHeight = A * (index === 0 ? 1021 / 1024 : 4 / 3)
+    const anchor = parseFloat(getComputedStyle(photos[index]).objectPosition.split(' ')[1]) / 100
     geom = {
-      index: Number(page.dataset.index),
+      index,
+      referenceHeight,
+      referenceTop: Y + originalOffset - (sourceHeight - B) * anchor,
       W,
       H,
       X,
@@ -301,9 +316,10 @@ export function mountHorizon(page, navigate, unlock) {
   }
 
   function draw() {
+    if (atForest()) return forest(geom, px, py, waves, now)
     if (atCity()) return city.render(geom, px, py, waves, now)
     if (atBeach()) return drawPiha(ctx, geom, px, py, waves, now)
-    const { W, H, X, Y, A, B, mobile } = geom
+    const { W, H, X, referenceTop: Y, A, referenceHeight: B, mobile } = geom
     c.clearRect(0, 0, W, H)
     c.lineJoin = 'round'
     c.lineCap = 'round'
@@ -565,9 +581,11 @@ export function mountHorizon(page, navigate, unlock) {
     const before = geom
     measure()
     waves = []
-    city.hover(0, 0, false)
+    city.hover(false)
     page.style.cursor = ''
+    now = performance.now()
     draw()
+    resumeAmbient()
     if (reduce.matches) return unlock()
     const { X, Y, W, H, A, copyX, copyY, copyW, copyH, mobile } = geom
     const dx = before.X + before.A / 2 - X - A / 2,
@@ -577,6 +595,7 @@ export function mountHorizon(page, navigate, unlock) {
     const arcHeight =
       H * (crossing ? (mobile ? 0.04 : cityFlight ? 0.07 : H < 500 ? 0.105 : 0.155) : 0.025)
     const coastCity = cityFlight && (before.index === 1 || atBeach())
+    const forestFlight = atForest() || before.index === 3
     const duration = 1220
     flight = []
     const animate = (el, frames, delay = 0, easing = 'cubic-bezier(.42,0,.18,1)') => {
@@ -592,9 +611,13 @@ export function mountHorizon(page, navigate, unlock) {
     // Both centers follow opposing arcs. The lateral offset grows with
     // clearance needed for the two elements to pass, then relaxes again.
     const copyPath = []
+    // Ease the last few pixels to zero velocity, then hold the exact CSS
+    // pose briefly so removing the animation cannot move the frame.
     const arc = Array.from({ length: 61 }, (_, k) => {
-      const t = k / 60
-      const height = Math.sin(Math.PI * t)
+      const progress = k / 60
+      const tail = clamp((k - 54) / 5)
+      const t = progress <= 0.9 ? progress : 0.9 + 0.1 * (tail + tail * tail * (1 - tail))
+      const height = t === 1 ? 0 : Math.sin(Math.PI * t)
       const bend = crossing ? 1 - (1 - height) ** (mobile ? 2.8 : 2.2) : 0
       const remaining = 1 - mix(t, smooth(t), 0.8)
       const x = dx * remaining
@@ -608,21 +631,25 @@ export function mountHorizon(page, navigate, unlock) {
       // In portrait orientation the photo passes on the left.
       const bow = coastCity && !mobile ? W * 0.045 * height : 0
       const tx = mobile ? mix(textX, W * 0.705 - copyX - copyW / 2, bend) : textX + bow
-      const ty = textY - height * arcHeight
+      const returning = forestFlight && !cityFlight && !mobile
+      const ty = textY - height * (returning ? H * 0.293 : arcHeight)
       copyPath.push({
         translate: tx + 'px ' + ty + 'px',
         scale: String(mix(1, textScale, bend)),
       })
       const fx = mobile ? mix(x, W * 0.21 - X - A / 2, bend) : x - bow
-      const fy = y + height * arcHeight
+      const fy = y + height * (returning ? H * 0.19 : arcHeight)
+      const ratio = mix(geom.B / A, before.B / before.A, remaining)
       const width = mix(A, before.A, remaining)
-      const midWidth = mobile ? W * 0.33 : Math.min(width * 0.72, H * 0.39)
+      const midWidth = mobile ? W * 0.33 : Math.min(width * 0.72, H * (returning ? 0.27 : 0.39))
       const scale = mix(width, midWidth, bend) / A
-      const rotation = Math.sin(t * Math.PI * 2) * (atBeach() ? -3 : 3) * (coastCity ? -1 : 1)
+      const rotation =
+        t === 1 ? 0 : Math.sin(t * Math.PI * 2) * (atBeach() ? -3 : 3) * (coastCity ? -1 : 1)
       return {
+        height: A * ratio + 'px',
         translate: fx + 'px ' + fy + 'px',
         transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${scale})`,
-        boxShadow: `0 ${12 + 33 * height}px ${36 + 39 * height}px rgba(25,44,65,${0.035 + 0.18 * height})`,
+        boxShadow: `0 ${12 + 33 * height}px ${36 + 39 * height}px rgba(38,62,85,${9 / 255 + 0.18 * height})`,
       }
     })
     animate($('figure'), arc)
@@ -635,7 +662,12 @@ export function mountHorizon(page, navigate, unlock) {
     // Stack the two active photos and canvases in DOM order for a continuous dissolve.
     for (const group of [photos, layers]) {
       animate(group[bottom], [{ opacity: 1 }, { opacity: 1 }])
-      animate(group[top], [{ opacity: 1 - end }, { opacity: end }], 0, dissolve)
+      animate(
+        group[top],
+        [{ opacity: 1 - end }, { opacity: end, offset: 0.95 }, { opacity: end }],
+        0,
+        dissolve,
+      )
     }
     // Soften the overlapping silhouettes, then settle back into focus.
     const soft = 'blur(' + Math.min(10, geom.A * 0.023) + 'px)'
@@ -653,7 +685,11 @@ export function mountHorizon(page, navigate, unlock) {
     animate($('.copy'), copyPath)
     // Move the byline and links between left, right and centered alignment.
     page.querySelectorAll('.copy p, .social').forEach((el, i) => {
-      animate(el, [{ translate: before.indents[i] - geom.indents[i] + 'px' }, { translate: '0px' }])
+      animate(el, [
+        { translate: before.indents[i] - geom.indents[i] + 'px' },
+        { translate: '0px', offset: 0.98 },
+        { translate: '0px' },
+      ])
     })
     // Keep all three lines in sync while scaling the name letter by letter.
     const focus = [
@@ -664,6 +700,7 @@ export function mountHorizon(page, navigate, unlock) {
         offset: 0.4,
         easing: 'ease-in-out',
       },
+      { opacity: 1, filter: 'blur(0px)', offset: 0.9 },
       { opacity: 1, filter: 'blur(0px)' },
     ]
     for (const line of page.querySelectorAll('.copy > *')) {
@@ -675,6 +712,7 @@ export function mountHorizon(page, navigate, unlock) {
         [
           { scale: '1', easing: 'ease-in-out' },
           { scale: '0.6', offset: 0.4, easing: 'ease-in-out' },
+          { scale: '1', offset: 0.94 },
           { scale: '1' },
         ],
         0,
@@ -749,14 +787,14 @@ export function mountHorizon(page, navigate, unlock) {
     down = null
   })
   function tick() {
-    if (flight) {
+    if (flight && !ambient()) {
       frame = null
       return
     }
-    // Cap the ambient city loop while the pointer and camera are still.
+    // Cap the ambient loop while the pointer and camera are still.
     const time = performance.now()
     if (
-      atCity() &&
+      ambient() &&
       !reduce.matches &&
       !document.hidden &&
       !waves.length &&
@@ -773,7 +811,7 @@ export function mountHorizon(page, navigate, unlock) {
     py += (ty - py) * 0.12
     draw()
     if (
-      (atCity() && !reduce.matches && !document.hidden) ||
+      (ambient() && !reduce.matches && !document.hidden) ||
       waves.length ||
       Math.abs(px - tx) + Math.abs(py - ty) > 0.012
     )
@@ -793,35 +831,32 @@ export function mountHorizon(page, navigate, unlock) {
     const x = e.clientX - rect.left,
       y = e.clientY - rect.top
     if (e.target.closest('button,a,footer')) return null
+    if (atForest())
+      return e.target.closest('figure,.copy') ? null : { x, y, start: performance.now() }
     if (atCity())
-      return y > Y + B * 0.31 && !(x >= X && x <= X + A && y < Y + B)
-        ? { x, y, start: performance.now() }
-        : null
+      return !e.target.closest('figure,.copy') ? { x, y, start: performance.now() } : null
     if (atBeach()) {
       if (x >= X && x <= X + A && y <= Y + B) return null
       const { sea, sand } = shore(geom, x)
       return y >= sea && y <= sand ? { x, y, start: performance.now() } : null
     }
+    const { referenceTop: top, referenceHeight: height } = geom
     if (x >= X && x <= X + A && y <= Y + B) {
-      if (y > Y + B * 0.65 && y < Y + B * 0.81 && x < X + A * 0.36)
-        return { x: X - 3, y: Y + B * 0.775, start: performance.now() }
+      if (y > top + height * 0.65 && y < top + height * 0.81 && x < X + A * 0.36)
+        return { x: X - 3, y: top + height * 0.775, start: performance.now() }
       return null
     }
-    if (y < Y + B * 0.67 || y > geom.H * 0.92) return null
+    if (y < top + height * 0.67 || y > geom.H * 0.92) return null
     return {
       x: Math.max(0, Math.min(W, x)),
-      y: Math.max(Y + B * 0.724, Math.min(geom.H * 0.91, y)),
+      y: Math.max(top + height * 0.724, Math.min(geom.H * 0.91, y)),
       start: performance.now(),
     }
   }
   listen(page, 'pointermove', (e) => {
     if (e.pointerType !== 'mouse') return
     page.style.cursor = interactionPoint(e) && !reduce.matches ? 'crosshair' : ''
-    city.hover(
-      e.clientX,
-      e.clientY,
-      atCity() && !reduce.matches && !e.target.closest('figure, a, button'),
-    )
+    city.hover(atCity() && !reduce.matches && !e.target.closest('figure, .copy, footer'))
     tilt((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1)
   })
   listen(page, 'pointerdown', (e) => {
@@ -831,14 +866,14 @@ export function mountHorizon(page, navigate, unlock) {
     if (!frame) frame = requestAnimationFrame(tick)
   })
   listen(page, 'pointerleave', () => {
-    city.hover(0, 0, false)
+    city.hover(false)
     tilt(0, 0)
   })
-  function resumeCity() {
-    if (atCity() && !frame && !document.hidden) frame = requestAnimationFrame(tick)
+  function resumeAmbient() {
+    if (ambient() && !frame && !document.hidden) frame = requestAnimationFrame(tick)
   }
-  listen(document, 'visibilitychange', resumeCity)
-  listen(reduce, 'change', resumeCity)
+  listen(document, 'visibilitychange', resumeAmbient)
+  listen(reduce, 'change', resumeAmbient)
   listen(window, 'resize', resize)
   resize()
   document.fonts.ready.then(() => {

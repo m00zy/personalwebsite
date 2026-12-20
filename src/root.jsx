@@ -3,6 +3,7 @@ import { Arrow } from './components/icons'
 import { github, linkedin, business } from './links'
 import portrait from './assets/maxwell.webp'
 import sunset from './assets/piha.webp'
+import forest from './assets/forest.webp'
 import edge from './assets/edge.webp'
 import resume from './assets/Resume.pdf'
 import { mountHorizon } from './horizon'
@@ -34,6 +35,15 @@ const scenes = [
     coords: '40°45′14″ N  74°00′02″ W',
     image: edge,
     alt: 'Maxwell at Edge above the lights of Manhattan at night',
+  },
+  {
+    id: 'forest',
+    name: 'Tāne Mahuta',
+    date: '2025-11',
+    month: 'November 2025',
+    coords: '35°36′03″ S  173°31′38″ E',
+    image: forest,
+    alt: 'Maxwell photographing the towering trunk and sunlit canopy of Tāne Mahuta',
   },
 ]
 
@@ -71,6 +81,7 @@ export default function Root() {
       <canvas aria-hidden="true"></canvas>
       <canvas id="coast" aria-hidden="true" />
       <canvas id="city" aria-hidden="true" />
+      <canvas id="forest" aria-hidden="true" />
       <div className="copy">
         <h1 aria-label="Maxwell Zhu">
           {Array.from('Maxwell Zhu.', (letter, i) => (

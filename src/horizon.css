@@ -136,10 +136,10 @@ figure {
 figure img {
   position: absolute;
   display: block;
-  width: 128.90625%;
-  height: auto;
-  left: -16.40625%;
-  top: -1.871102%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   user-select: none;
   pointer-events: none;
 }
@@ -336,7 +336,7 @@ figure img {
 
 #coast,
 #city,
-figure img[aria-hidden="true"] {
+figure img[aria-hidden='true'] {
   opacity: 0;
 }
 .piha #coast,
@@ -353,9 +353,13 @@ h1 span:last-child {
   color: #984600;
 }
 .piha figure {
-  width: min(39vw, 64vh);
+  --frame-width: min(39vw, 64vh);
+  --centre: 49%;
+  width: var(--frame-width);
+  aspect-ratio: 5/4;
   left: 25%;
-  top: 49%;
+  /* Keep the foreground fixed while trimming the sky. */
+  top: calc(var(--centre) + var(--frame-width) * (962 / 1024 - 4 / 5) / 2);
 }
 .piha .copy {
   width: max-content;
@@ -370,9 +374,9 @@ h1 span:last-child {
     --stacked: 1;
   }
   .piha figure {
-    width: min(76vw, 43vh);
+    --frame-width: min(76vw, 43vh);
+    --centre: 28%;
     left: 45%;
-    top: 28%;
   }
   .piha .copy {
     left: auto;
@@ -381,10 +385,13 @@ h1 span:last-child {
   }
 }
 
+.photo-alpine {
+  width: 128.90625%;
+  left: -16.40625%;
+  object-position: 50% 30.5085%;
+}
 .photo-piha {
-  width: 100%;
-  left: 0;
-  top: -32.57%;
+  object-position: 50% 83.5161%;
 }
 .round:disabled {
   pointer-events: none;
@@ -403,9 +410,7 @@ h1 span:last-child {
 }
 
 .photo-nyc {
-  width: 100%;
-  left: 0;
-  top: -16%;
+  object-position: 50% 45%;
   filter: brightness(1.17) contrast(1.085) saturate(0.86);
 }
 main,
@@ -446,7 +451,8 @@ main,
   outline-color: #ffcb86;
 }
 .nyc figure {
-  width: min(26vw, 45vh);
+  aspect-ratio: 5/6;
+  width: min(23vw, 37vh);
   left: 50%;
   top: 62%;
 }
@@ -477,16 +483,92 @@ main,
   }
   .nyc figure {
     top: 59%;
-    width: min(26vw, 41vh);
+    width: min(23vw, 33vh);
   }
 }
 @media (max-width: 740px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
   .nyc figure {
-    width: min(56vw, 32vh);
+    width: min(51vw, 28vh);
     top: 55%;
   }
   .nyc .copy {
     top: 10%;
     bottom: auto;
   }
+}
+
+#forest {
+  opacity: 0;
+}
+.forest #forest {
+  opacity: 1;
+}
+.forest {
+  color: #f5f3db;
+}
+.forest .copy p,
+.forest .where time {
+  color: #e2e7cd;
+}
+.forest .num,
+.forest .where span,
+.forest .copy p span {
+  color: #c5ceb2;
+}
+.forest h1 span:last-child,
+.forest a:hover {
+  color: #edcd73;
+}
+.forest .round {
+  border-color: #f5f3db88;
+}
+.forest .round:hover {
+  background: #edcd73;
+  color: #13241e;
+}
+.forest :focus-visible {
+  outline-color: #edcd73;
+}
+.forest figure {
+  left: 27%;
+  top: 49%;
+  width: min(35vw, 54vh, calc(66vh - 93px));
+  aspect-ratio: 3/4;
+}
+.forest .copy {
+  left: auto;
+  right: 9%;
+  top: 49%;
+  width: max-content;
+}
+@media (max-height: 555px) and (orientation: landscape) {
+  .forest figure {
+    top: 46%;
+    width: min(35vw, 49.5vh);
+  }
+  .forest .copy {
+    top: 39%;
+    right: 7%;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+  .forest figure {
+    width: min(63vw, 34vh);
+    left: 40%;
+    top: 31%;
+  }
+  .forest .copy {
+    top: 55%;
+    right: var(--margin);
+  }
+}
+
+figure,
+.copy,
+.copy > *,
+h1 span {
+  will-change: transform, filter;
+}
+figure img {
+  will-change: opacity;
 }

@@ -2,13 +2,13 @@ const palette = ['#ffdeb0', '#fff0cf', '#c7c8e7', '#e19d6d', '#ffebd9', '#b6c8fb
 
 export function createCity(canvas) {
   const c = canvas.getContext('2d')
-  let layout, pointer, print, trails, sparks
+  let layout, hovering, print, profiles, towers, windows
   function build(g) {
-    const { W, H, X, Y, A, B, mobile } = g
+    const { W, H, X, referenceTop: Y, A, referenceHeight: B, mobile } = g
     let seed = 7537
     const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
     const color = () => palette[Math.floor(rand() * palette.length)]
-    // The photographed skyline meets the left edge at 43.9% and the right at 37.3%.
+    // In the reference frame the skyline meets the left edge at 44.3% and the right at 37.5%.
     const horizon = (x) => Y + B * (0.443 - 0.068 * Math.max(-0.35, Math.min(1.35, (x - X) / A)))
     const depth = H - horizon(W / 2)
     print = document.createElement('canvas')
@@ -16,8 +16,9 @@ export function createCity(canvas) {
     print.height = canvas.height
     const p = print.getContext('2d')
     p.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
-    sparks = []
-    trails = []
+    windows = []
+    profiles = []
+    towers = []
     function glow(x, y, w, h, tint) {
       p.save()
       p.translate(x, y)
@@ -105,7 +106,7 @@ export function createCity(canvas) {
         details = []
       const add = (x, y) => roof.push([x, y])
       const ribs = (x, y, bottom, opacity) => details.push([x, y, x, bottom, opacity])
-      const accent = (x, y) => sparks.push([x, y, rand() * 6.28, row])
+      const accent = (x, y) => windows.push([x, y, 0.14 + rand() * 0.18, row])
       // Manhattan silhouettes, using setbacks, the Empire State mast,
       // and radiating arcs in the Chrysler crown.
       function landmark(x, w, base, h, style) {
@@ -190,6 +191,7 @@ export function createCity(canvas) {
           const rx = cx + w * 0.112 * i
           ribs(rx, base - h * (0.63 - 0.06 * Math.abs(i)), base, 0.57)
         }
+        towers.push({ x: cx, w: w * 0.56, top: base - h * 0.62, base, row })
         accent(cx, top)
         details.push([cx, top, cx, top, 1])
       }
@@ -252,6 +254,7 @@ export function createCity(canvas) {
             add(x + w, y)
           }
           for (const d of [0.15, 0.25, 0.78, 0.86]) ribs(x + w * d, y, foot, 0.48)
+          towers.push({ x: x + w / 2, w: w * 0.84, top: y, base: baseline(x), row })
           accent(x + w * 0.84, high)
         } else if (type < 0.35) {
           add(x, y + ledge)
@@ -283,6 +286,20 @@ export function createCity(canvas) {
         if (rand() < 0.55) ribs(x, y + ledge, foot, 0.23)
         x += w
       }
+      // Keep actual travelled distance along steps, crowns and vertical faces.
+      const path = new Path2D()
+      const sky = new Path2D()
+      let length = 0
+      const stops = roof.map(([x, y], i) => {
+        if (i) length += Math.hypot(x - roof[i - 1][0], y - roof[i - 1][1])
+        path.lineTo(x, y)
+        sky.lineTo(x, y)
+        return { x, length }
+      })
+      sky.lineTo(W + span, 0)
+      sky.lineTo(-span, 0)
+      sky.closePath()
+      profiles.push({ path, sky, stops, length, tint })
       p.beginPath()
       for (const [x, y] of roof) p.lineTo(x, y)
       p.lineTo(W + span, H)
@@ -302,8 +319,8 @@ export function createCity(canvas) {
           [u, v] = roof[i]
         if (u - x < 4) continue
         if (rand() < 0.47) line(x, y + 3, u, v + 3, tint, 0.58, 0.41)
-        if (rand() < 0.45)
-          trails.push({ x, y, u, v, tint, phase: rand(), speed: 0.00014 + rand() * 0.00012 })
+        // Fine illuminated strips just below some roof edges.
+        if (rand() < 0.45) line(x, y + 1.7, u, v + 1.7, tint, 0.45 + rand() * 0.3, rand() * 0.3)
         for (let j = 0; j < (u - x) * 0.18; j++) {
           const a = x + rand() * (u - x),
             b = y + 2 + rand() * depth * 0.069
@@ -387,45 +404,90 @@ export function createCity(canvas) {
     const { W, H } = g
     c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
     c.drawImage(print, 0, 0, W, H)
-    c.fillStyle = '#fff2ce'
-    for (const [x, y, phase] of sparks) {
-      if (y > H * 0.9) continue
-      let light = Math.max(0, Math.sin(phase + now * 0.001) - 0.8) * 2
-      if (pointer) light = Math.max(light, 1 - Math.hypot(pointer.x - x, pointer.y - y) / 117)
+    const focus = hovering && { x: ((px + 1) * W) / 2, y: ((py + 1) * H) / 2 }
+    const fade = Math.min(1, W / 700)
+    // Draw from the foreground back, clipping to the open sky after each row.
+    c.save()
+    c.lineJoin = 'round'
+    c.lineCap = 'round'
+    for (let row = profiles.length - 1; row >= 0; row--) {
+      const { path, sky, stops, length, tint } = profiles[row]
+      const gold = row % 2 === 0
+      const light = gold ? '#ffca80' : '#b8d6ff'
+      function trace(at, span, alpha) {
+        if (alpha <= 0 || at < -span || at > length + span) return
+        c.setLineDash([span, length + span * 2])
+        c.lineDashOffset = span / 2 - at
+        for (const [weight, strength, color] of [
+          [9, 0.08, light],
+          [4, 0.25, light],
+          [1.5, 1, gold ? '#fff1bc' : '#eef7ff'],
+        ]) {
+          c.lineWidth = weight
+          c.strokeStyle = color
+          c.globalAlpha = alpha * strength
+          c.stroke(path)
+        }
+        c.setLineDash([])
+      }
+      // A ribbon of light rounds the corners of each roof in sequence.
+      const cycle = (now / 62_500 + row * 0.271) % 1
+      const lead = (gold ? cycle : 1 - cycle) * length
+      if (row > 0 && row < 5) trace(lead, 66 * fade, 0.6)
       for (const wave of waves) {
         const age = (now - wave.start) / 1900
-        light = Math.max(
-          light,
-          (1 - Math.abs(Math.hypot(wave.x - x, wave.y - y) - age * W * 0.8) / 65) * (1 - age),
-        )
+        const start = stops.find((s) => s.x >= wave.x)?.length ?? length
+        const progress = Math.max(0, age - 0.08 - 0.025 * row)
+        for (const d of [-1, 1])
+          trace(
+            start + d * length * progress * 1.35,
+            103 * fade,
+            Math.min(0.82, progress * 14, (1 - age) * 4),
+          )
       }
-      if (light <= 0) continue
-      c.globalAlpha = light
-      c.fillRect(x - 1, y - 0.5, 2.5, 1.2)
-      c.globalAlpha = light * 0.2
-      c.fillRect(x - 4, y, 9, 0.6)
-      c.fillRect(x, y - 4, 0.6, 9)
+      c.fillStyle = tint
+      for (const [x, y, opacity, layer] of windows) {
+        if (row !== layer || y > H * 0.84) continue
+        c.globalAlpha = opacity
+        c.fillRect(x - 1, y, 2, 0.85)
+      }
+      for (const tower of towers) {
+        if (row !== tower.row) continue
+        const { x, w, top, base } = tower
+        const radius = Math.max(65, w * 3)
+        const hover = focus
+          ? Math.max(
+              0,
+              1 -
+                Math.hypot(x - focus.x, Math.max(0, top - focus.y, focus.y - base) * 0.5) / radius,
+            )
+          : 0
+        const floor = Math.max(3.4, w * 0.17)
+        c.fillStyle = light
+        for (let y = base - floor; y > top + 1; y -= floor) {
+          const elevation = (base - y) / (base - top)
+          const target = focus ? Math.max(0, Math.min(1, (base - focus.y) / (base - top))) : 0
+          let strength = hover * (0.3 + 0.68 * Math.exp(-(((elevation - target) * 5) ** 2)))
+          for (const wave of waves) {
+            const t = (now - wave.start) / 1900 - (Math.abs(wave.x - x) / W) * 0.52
+            strength = Math.max(strength, 1 - Math.abs(t - 0.24 * elevation) * 8)
+          }
+          if (strength <= 0.01) continue
+          c.globalAlpha = strength * 0.72
+          for (let col = -1; col <= 1; col++) {
+            if (Math.sin(y * 24 + col * 7 + x) < -0.52) continue
+            c.fillRect(x + (col * 0.31 - 0.1) * w, y, w * 0.2, 1.45)
+          }
+        }
+      }
+      c.clip(sky)
     }
-    for (const { x, y, u, v, phase, speed, tint } of trails) {
-      const t = (phase + now * speed + px * 0.018 + py * 0.008 + 1) % 1
-      const x1 = x + (u - x) * t,
-        y1 = y + (v - y) * t
-      const tail = Math.min(t, 0.075)
-      c.globalAlpha = Math.sin(Math.PI * t) * Math.max(0, Math.min(1, (0.9 - y1 / H) * 6))
-      c.strokeStyle = tint
-      c.lineWidth = 1.35
-      c.beginPath()
-      c.moveTo(x1, y1)
-      c.lineTo(x1 - tail * (u - x), y1 - tail * (v - y))
-      c.stroke()
-      c.fillRect(x1 - 1, y1 - 1, 2, 2)
-    }
-    c.globalAlpha = 1
+    c.restore()
   }
   return {
     render,
-    hover(x, y, active) {
-      pointer = active ? { x, y } : null
+    hover(active) {
+      hovering = active
     },
   }
 }

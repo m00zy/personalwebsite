@@ -1,6 +1,6 @@
 const { sin, cos, exp } = Math
-// Full width crop, starting 470 pixels down the 1536 × 2048 original.
-export function shore({ X, Y, A, B, H }, x) {
+// Shoreline samples use the original 1536 × 1443 crop starting 470 pixels down.
+export function shore({ X, referenceTop: Y, A, referenceHeight: B, H }, x) {
   const left = x < X
   const d = Math.max(0, left ? X - x : x - X - A)
   const sea = Y + B * (left ? 0.488 : 0.499)
@@ -8,7 +8,7 @@ export function shore({ X, Y, A, B, H }, x) {
 }
 
 export function drawPiha(c, g, px, py, waves, now) {
-  const { W, H, X, Y, A, B, mobile } = g
+  const { W, H, X, referenceTop: Y, A, referenceHeight: B, mobile } = g
   let seed = 6511
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const skyEnd = Y + B * 0.5
@@ -169,18 +169,63 @@ export function drawPiha(c, g, px, py, waves, now) {
       c.fillRect(x, y, 3 + rand() * 18, 0.4 + rand())
     }
     if (!left) wash(sx + px * 5, sea + 0.038 * B, B * 0.21, B * 0.16, '#fff795')
-    for (const wave of waves) {
-      const t = (now - wave.start) / 1900
-      for (let j = 0; j < 5; j++) {
-        const r = B * (0.6 * t * (2 - t) - j * 0.044)
-        if (r <= 0) continue
-        c.beginPath()
-        c.ellipse(wave.x, wave.y, r, r * 0.14, 0, 0, Math.PI * 2)
-        stroke('rgba(255,255,242,' + (1 - t) + ')', 2)
+    // A tap sets off two short breakers. Travel in local shore coordinates
+    // so the crests bend with the beach and thin out beside the photograph.
+    const runup = new Float32Array(Math.ceil(len) + 3)
+    if (!middle)
+      for (const wave of waves) {
+        if (wave.x < X !== left) continue
+        const at = shore(g, wave.x)
+        const start = (wave.y - at.sea) / (at.sand - at.sea)
+        const age = (now - wave.start) / 1900
+        const reach = Math.min(B * 0.39, len * 0.8)
+        for (let j = 0; j < 2; j++) {
+          const t = (age - j * 0.17) / 0.83
+          if (t <= 0 || t >= 1) continue
+          const span = reach * (0.36 + 0.64 * Math.sqrt(t))
+          const power = (j ? 0.54 : 1) * Math.min(1, t * 10, (1 - t) * 4)
+          const crest = new Path2D()
+          const foam = new Path2D()
+          const first = Math.max(0, Math.floor(sign * (wave.x - origin) - span))
+          const last = Math.min(len, sign * (wave.x - origin) + span)
+          for (let i = first; i <= last; i++) {
+            const x = origin + i * sign
+            const { sand } = shore(g, x)
+            const u = (x - wave.x) / span
+            const envelope = Math.max(0, 1 - u * u) ** 2 * Math.min(1, i / 15)
+            const time = Math.max(0, t - 0.16 * u * u)
+            // Wash up over the sand briefly, then drain back into the sea.
+            const surge = sin(Math.PI * Math.max(0, (time - 0.38) / 0.62)) ** 2
+            const lift = Math.min(10, (sand - sea) * 0.14) * surge * envelope * power
+            runup[i] += lift
+            const progress = Math.min(1, time / 0.69)
+            const depth = start + (1 - start) * progress
+            const chop = sin(i * 0.103 + t * 5) + 0.5 * cos(i * 0.38 - t * 6)
+            const y = sea + (sand - sea) * depth + lift + chop * envelope * 1.15
+            crest.lineTo(x, y)
+            foam.lineTo(x, y - 2.3 * envelope + chop * 0.48)
+          }
+          for (const [color, width, opacity] of [
+            ['#245868', 6, 0.38],
+            ['#fff4cc', 3, 0.82],
+            ['#ffffff', 1.2, 1],
+          ]) {
+            const band = gradient(c.createLinearGradient(wave.x - span, 0, wave.x + span, 0), [
+              [0, color + '00'],
+              [0.5, color],
+              [1, color + '00'],
+            ])
+            c.globalAlpha = opacity * power
+            c.strokeStyle = band
+            c.lineWidth = width
+            c.stroke(crest)
+            if (width === 1.2) c.stroke(foam)
+          }
+          c.globalAlpha = 1
+        }
       }
-    }
     trace((d, x) => {
-      if (!middle) return shore(g, x).sand
+      if (!middle) return shore(g, x).sand + Math.min(12, runup[d] || 0)
       const t = (x - X) / A
       return sea + B * (0.041 + 0.023 * t + 0.09 * sin(t * Math.PI))
     })
