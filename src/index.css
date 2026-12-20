@@ -77,8 +77,10 @@ h1 span { color: var(--accent); }
 
 main > section:not(.hero), footer { border-top: 1px solid var(--rule); padding-block: 52px 76px; }
 #projects { padding-block: clamp(32px, 4vw, 52px); }
-.thesis-link { gap: .35em; font-size: min(1em, 7vw); }
-.thesis-link .arrow { width: .8em; height: .8em; }
+.thesis-line { font-size: 15px; letter-spacing: -.012em; }
+.thesis-link { gap: 5px; color: var(--muted); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; }
+.thesis-link:hover { color: var(--accent); text-decoration-color: currentColor; }
+.thesis-link .arrow { width: 12px; height: 12px; }
 h2 { font-size: clamp(29px, 2.8vw, 36px); font-weight: 560; line-height: 1.2; letter-spacing: -.055em; }
 .end, .contacts { justify-content: space-between; }
 .background-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
