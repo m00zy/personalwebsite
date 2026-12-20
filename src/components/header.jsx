@@ -24,9 +24,6 @@ export default function Header() {
     }} onBlur={event => {
       if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
     }}>
-      <a className="brand" href="#top" aria-label="Maxwell Zhu home" onClick={() => setOpen(false)}>
-        <img src="/mz.svg" width="52" height="26" alt="" />
-      </a>
       <button id="menu-toggle" aria-expanded={open} aria-controls="navigation"
         aria-label={open ? 'Close navigation' : 'Open navigation'} onClick={() => setOpen(!open)}>
         <span /><span />
