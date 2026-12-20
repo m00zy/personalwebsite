@@ -28,6 +28,7 @@ export function mountHorizon(page, navigate, unlock) {
   }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   let geom,
+    pageBox = { left: 0, top: 0 },
     flight,
     frame,
     tx = 0,
@@ -41,6 +42,8 @@ export function mountHorizon(page, navigate, unlock) {
     now = 0
   const reflection = document.createElement('canvas'),
     mirror = reflection.getContext('2d')
+  let grads = {}
+  const grad = (key, make) => grads[key] || (grads[key] = make())
   function spline(arr, t) {
     let k = clamp(t) * (arr.length - 1),
       i = Math.floor(k),
@@ -52,13 +55,14 @@ export function mountHorizon(page, navigate, unlock) {
     return b + 0.5 * s * (d - a + s * (2 * a - 5 * b + 4 * d - e + s * (3 * (b - d) + e - a)))
   }
   function resize() {
+    grads = {}
     if (flight) {
       finishFlight()
       unlock()
     }
     measure()
     const { W, H } = geom
-    const scale = Math.min(2.5, Math.max(1.65, devicePixelRatio))
+    const scale = Math.min(2, Math.max(1.25, devicePixelRatio || 1))
     for (const surface of [...layers, reflection]) {
       surface.width = Math.round(W * scale)
       surface.height = Math.round(H * scale)
@@ -69,7 +73,9 @@ export function mountHorizon(page, navigate, unlock) {
     resumeAmbient()
   }
   function measure() {
-    const box = page.getBoundingClientRect(),
+    const box = page.getBoundingClientRect()
+    pageBox = { left: box.left, top: box.top }
+    const
       pic = $('figure').getBoundingClientRect()
     const W = box.width,
       H = box.height,
@@ -109,11 +115,13 @@ export function mountHorizon(page, navigate, unlock) {
     const sea = Y + B * 0.698
     let seed = 2424
     const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-    const sky = c.createLinearGradient(0, 0, 0, sea)
-    sky.addColorStop(0, '#86b9ed')
-    sky.addColorStop(0.34, '#cbe4fb')
-    sky.addColorStop(0.88, '#f4fafc')
-    c.fillStyle = sky
+    c.fillStyle = grad('sky:' + sea, () => {
+      const sky = c.createLinearGradient(0, 0, 0, sea)
+      sky.addColorStop(0, '#86b9ed')
+      sky.addColorStop(0.34, '#cbe4fb')
+      sky.addColorStop(0.88, '#f4fafc')
+      return sky
+    })
     c.fillRect(0, 0, W, sea)
     // Swept layers of high cloud, with thin trailing edges.
     for (let j = 0; j < 9; j++) {
@@ -130,8 +138,8 @@ export function mountHorizon(page, navigate, unlock) {
             0.012 * py)
       for (let k = 0; k < 4; k++) {
         c.beginPath()
-        for (let l = 0; l <= 200; l++) {
-          let t = l / 200
+        for (let l = 0; l <= 120; l++) {
+          let t = l / 120
           c.lineTo(t * W, cloud(t + px * 0.009, k))
         }
         c.strokeStyle = k === 0 ? '#ffffffcb' : '#ffffff7c'
@@ -192,11 +200,13 @@ export function mountHorizon(page, navigate, unlock) {
     c.lineTo(W, sea)
     c.lineTo(0, sea)
     c.closePath()
-    const wash = c.createLinearGradient(0, H * 0.13, 0, sea)
-    wash.addColorStop(0, '#eef8ff')
-    wash.addColorStop(0.48, '#bcd5e9')
-    wash.addColorStop(1, '#eff7fb')
-    c.fillStyle = wash
+    c.fillStyle = grad('wash:' + H + ':' + sea, () => {
+      const wash = c.createLinearGradient(0, H * 0.13, 0, sea)
+      wash.addColorStop(0, '#eef8ff')
+      wash.addColorStop(0.48, '#bcd5e9')
+      wash.addColorStop(1, '#eff7fb')
+      return wash
+    })
     c.fill()
     c.clip()
     for (let i = 0; i < W + 110; i += 4 + rand() * 12) {
@@ -245,11 +255,13 @@ export function mountHorizon(page, navigate, unlock) {
     const d = canvas.width / W
     let seed = 9435
     const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-    const water = c.createLinearGradient(0, sy, 0, H)
-    water.addColorStop(0, '#b9dbe4')
-    water.addColorStop(0.58, '#d2ebf0')
-    water.addColorStop(1, '#a4cbd8')
-    c.fillStyle = water
+    c.fillStyle = grad('water:' + sy + ':' + H, () => {
+      const water = c.createLinearGradient(0, sy, 0, H)
+      water.addColorStop(0, '#b9dbe4')
+      water.addColorStop(0.58, '#d2ebf0')
+      water.addColorStop(1, '#a4cbd8')
+      return water
+    })
     c.fillRect(0, sy, W, deep)
     const sample = Math.min(sy, deep * 1.05)
     mirror.clearRect(0, 0, reflection.width, reflection.height)
@@ -262,11 +274,13 @@ export function mountHorizon(page, navigate, unlock) {
       c.drawImage(reflection, 0, (sample * (1 - t) - 1) * d, W * d, 1.75 * d, shift, sy + k, W, 1.9)
     }
     c.restore()
-    const haze = c.createLinearGradient(0, sy, 0, H)
-    haze.addColorStop(0, '#c9ecf000')
-    haze.addColorStop(0.46, '#dbf1f34a')
-    haze.addColorStop(1, '#e4f4fc00')
-    c.fillStyle = haze
+    c.fillStyle = grad('haze:' + sy + ':' + H, () => {
+      const haze = c.createLinearGradient(0, sy, 0, H)
+      haze.addColorStop(0, '#c9ecf000')
+      haze.addColorStop(0.46, '#dbf1f34a')
+      haze.addColorStop(1, '#e4f4fc00')
+      return haze
+    })
     c.fillRect(0, sy, W, deep)
     for (let k = 0; k < W * 0.95; k++) {
       const u = rand(),
@@ -311,11 +325,13 @@ export function mountHorizon(page, navigate, unlock) {
         c.stroke()
       }
     }
-    const base = c.createLinearGradient(0, sy + 0.42 * deep, 0, H)
-    base.addColorStop(0, '#edf7fb00')
-    base.addColorStop(0.76, '#edf7fbe0')
-    base.addColorStop(1, '#edf7fb92')
-    c.fillStyle = base
+    c.fillStyle = grad('base:' + sy + ':' + deep + ':' + H, () => {
+      const base = c.createLinearGradient(0, sy + 0.42 * deep, 0, H)
+      base.addColorStop(0, '#edf7fb00')
+      base.addColorStop(0.76, '#edf7fbe0')
+      base.addColorStop(1, '#edf7fb92')
+      return base
+    })
     c.fillRect(0, sy, W, deep)
   }
 
@@ -606,12 +622,12 @@ export function mountHorizon(page, navigate, unlock) {
     const forestFlight = atForest() || before.index === 3
     const duration = 1220
     flight = []
-    const animate = (el, frames, delay = 0, easing = 'cubic-bezier(.42,0,.18,1)') => {
+    const animate = (el, frames, delay = 0, easing = 'cubic-bezier(.42,0,.18,1)', fill = 'backwards') => {
       flight.push(
         el.animate(frames, {
           duration: duration - delay,
           delay,
-          fill: 'backwards',
+          fill,
           easing,
         }),
       )
@@ -667,6 +683,7 @@ export function mountHorizon(page, navigate, unlock) {
         [{ opacity: 0 }, { opacity: 0, offset: 0.68 }, { opacity: 1 }],
         0,
         'linear',
+        'both',
       )
     else if ($('.fiona'))
       animate(
@@ -674,6 +691,7 @@ export function mountHorizon(page, navigate, unlock) {
         [{ opacity: 1 }, { opacity: 0, offset: 0.28 }, { opacity: 0 }],
         0,
         'linear',
+        'both',
       )
     // Use elapsed time here. The frame moves fastest at the apex, so its
     // easing would compress the dissolve into just a few frames.
@@ -848,10 +866,9 @@ export function mountHorizon(page, navigate, unlock) {
 
   function interactionPoint(e) {
     if (flight) return null
-    const { W, Y, B, X, A } = geom,
-      rect = page.getBoundingClientRect()
-    const x = e.clientX - rect.left,
-      y = e.clientY - rect.top
+    const { W, Y, B, X, A } = geom
+    const x = e.clientX - pageBox.left,
+      y = e.clientY - pageBox.top
     if (e.target.closest('button,a,footer')) return null
     if (atIsland())
       return !e.target.closest('figure,.copy') && y > waterline(geom, x)
