@@ -1,3 +1,5 @@
+import { Arrow } from '../components/icons'
+
 export default function About() {
   return (
     <section id="background" aria-labelledby="background-title">
@@ -32,7 +34,13 @@ export default function About() {
           <h4>University of Auckland</h4>
         </div>
         <ul>
-          <li>Master of Engineering in Bioengineering, First Class Honours (2024)</li>
+          <li id="projects">
+            Master of Engineering in Bioengineering, First Class Honours (2024)
+            <br />
+            <a className="thesis-link" href="https://hdl.handle.net/2292/70718">
+              Master’s thesis <Arrow />
+            </a>
+          </li>
           <li>BSc (Hons) in Computer Science (2022)</li>
           <li>BSc in Computer Science and Psychology (2021)</li>
         </ul>

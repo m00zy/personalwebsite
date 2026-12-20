@@ -29,7 +29,6 @@ export default function Header() {
         <span /><span />
       </button>
       <nav id="navigation" className={open ? 'open' : ''} aria-label="Main" onClick={() => setOpen(false)}>
-        <a href="#projects">Thesis</a>
         <a href="#background">Background</a>
         <a href="#contact">Contact</a>
       </nav>
