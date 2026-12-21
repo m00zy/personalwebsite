@@ -1,3 +1,5 @@
+import { alpineFaces, glacialIce } from './alpine'
+import { scenes } from './locations'
 import { createIsland, waterline } from './island'
 import { createForest } from './forest'
 import { createCity } from './city'
@@ -8,7 +10,7 @@ export function mountHorizon(page, navigate, unlock) {
   const ctx = coast.getContext('2d')
   const atBeach = () => page.classList.contains('piha')
   const $ = (selector) => page.querySelector(selector)
-  const canvas = $('canvas'),
+  const canvas = $('#alpine'),
     c = canvas.getContext('2d')
   const cityCanvas = $('#city')
   const city = createCity(cityCanvas)
@@ -19,7 +21,8 @@ export function mountHorizon(page, navigate, unlock) {
   const island = createIsland(islandCanvas)
   const atIsland = () => page.classList.contains('island')
   const ambient = () => atCity() || atForest() || atIsland()
-  const layers = [canvas, coast, cityCanvas, forestCanvas, islandCanvas]
+  const layers = scenes.map(({ canvasId }) => $('#' + canvasId))
+  const forestIndex = scenes.findIndex(({ id }) => id === 'forest')
   const photos = page.querySelectorAll('figure img')
   const atCity = () => page.classList.contains('nyc')
   const controller = new AbortController()
@@ -97,8 +100,8 @@ export function mountHorizon(page, navigate, unlock) {
     // bounds separate for animation and hit testing.
     const index = Number(root.dataset.index)
     const referenceHeight = (A * 962) / 1024
-    const originalOffset = [18 / 962, 470 / 1443, 0.16, 0, 0][index] * referenceHeight
-    const sourceHeight = A * (index === 0 ? 1021 / 1024 : 4 / 3)
+    const originalOffset = (scenes[index].cropOffset ?? 0) * referenceHeight
+    const sourceHeight = A * (scenes[index].id === 'alpine' ? 1021 / 1024 : 4 / 3)
     const anchor = parseFloat(getComputedStyle(photos[index]).objectPosition.split(' ')[1]) / 100
     const copy = root.querySelector('.copy')
     const next = {
@@ -116,28 +119,32 @@ export function mountHorizon(page, navigate, unlock) {
       copyH: copy.offsetHeight,
       copyX: copy.getBoundingClientRect().left - box.left,
       copyBottom: copy.getBoundingClientRect().bottom - box.top,
-      indents: [...root.querySelectorAll('.copy p, .social')].map((el) => el.offsetLeft),
+      indents: [...root.querySelectorAll('h1 span:first-child, .copy p, .social')].map((el) => el.offsetLeft),
       copyY: copy.offsetTop,
       mobile: getComputedStyle(root).getPropertyValue('--stacked').trim() === '1',
     }
     const previous = layouts[index]
-    layouts[index] = previous && Object.keys(next).every((key) =>
-      key === 'indents'
-        ? next.indents.every((value, i) => value === previous.indents[i])
-        : next[key] === previous[key],
-    ) ? previous : next
+    layouts[index] =
+      previous &&
+      Object.keys(next).every((key) =>
+        key === 'indents'
+          ? next.indents.every((value, i) => value === previous.indents[i])
+          : next[key] === previous[key],
+      )
+        ? previous
+        : next
     return layouts[index]
   }
   // Edges are specified in coordinates of the rectangular crop. The first
   // sample of each curve touches a feature of the photograph at that edge.
-  function atmosphere(W, H, X, Y, A, B, mobile) {
+  function atmosphere(W, H, X, Y, A, B, mobile, px, py) {
     const sea = Y + B * 0.698
     let seed = 2424
     const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
     c.fillStyle = grad('sky:' + sea, () => {
       const sky = c.createLinearGradient(0, 0, 0, sea)
-      sky.addColorStop(0, '#86b9ed')
-      sky.addColorStop(0.34, '#cbe4fb')
+      sky.addColorStop(0, '#80b5ec')
+      sky.addColorStop(0.34, '#c5e1fa')
       sky.addColorStop(0.88, '#f4fafc')
       return sky
     })
@@ -175,44 +182,48 @@ export function mountHorizon(page, navigate, unlock) {
       }
     }
     // A distant snowfield runs the full width, including behind the print.
-    const peaks = mobile
-      ? [0.48, 0.52, 0.47, 0.38, 0.43, 0.34, 0.44, 0.38, 0.43, 0.34, 0.4, 0.29, 0.41, 0.46]
+    // Use the space between each frame edge and the viewport for the peaks.
+    // The skyline descends back into the snow at the sides of the photograph.
+    const leftPeaks = mobile
+      ? [0.44, 0.4, 0.426, 0.369, 0.387, 0.333, 0.389, 0.418]
       : [
-          0.21, 0.26, 0.23, 0.33, 0.32, 0.38, 0.44, 0.37, 0.32, 0.29, 0.31, 0.22, 0.235, 0.149,
-          0.21, 0.164, 0.243, 0.194, 0.216, 0.135, 0.206, 0.225, 0.31, 0.262,
+          0.246, 0.18, 0.211, 0.142, 0.238, 0.209, 0.26, 0.273, 0.248, 0.293, 0.317, 0.25, 0.28,
+          0.226, 0.245, 0.177, 0.211, 0.151, 0.093, 0.155, 0.142, 0.193, 0.257,
         ]
-    const far = (t) => {
-      const x = t + 0.005 * px
-      const across = (t * W - X) / A
+    const rightPeaks = mobile
+      ? [0.428, 0.416, 0.386, 0.389, 0.373]
+      : [0.29, 0.23, 0.265, 0.211, 0.213, 0.174, 0.195, 0.168]
+    const clearance = mobile ? Math.max(0, geom.copyBottom + 3 - H * 0.313) : 0
+    const skyline = new Float32Array(Math.ceil(W) + 1)
+    for (let i = 0; i < skyline.length; i++) {
+      const across = (i - X) / A
       if (across >= 0 && across <= 1) {
         const ridge = spline([0.176, 0.103, 0.148, 0.065, 0.19, 0.126, 0.246], across)
-        return Y + B * (ridge + 0.012 * Math.sin(across * 92) * Math.sin(across * Math.PI))
+        skyline[i] = Y + B * (ridge + 0.012 * Math.sin(across * 92) * Math.sin(across * Math.PI))
+        continue
       }
-      const distance = Math.max(X - t * W, t * W - X - A, 0)
-      const reach = Math.min(A * 0.37, (t * W < X ? X : W - X - A) * 0.89)
-      const u = clamp(distance / reach)
+      const left = i < X
+      const side = left ? X : W - X - A
+      const distance = left ? X - i : i - X - A
+      const u = clamp(distance / Math.min(A * 0.22, side * (mobile ? 0.26 : 0.37)))
+      const x = i / W + px * 0.004
+      const t = (left ? i : distance) / side + px * 0.006
       const natural =
         H *
-        (spline(peaks, x) +
+        (spline(left ? leftPeaks : rightPeaks, t) +
           0.006 * py +
-          0.009 * Math.sin(112 * x) +
-          0.004 * Math.cos(313 * x) +
-          0.003 * Math.sin(603 * x) +
-          0.0016 * Math.cos(1417 * x))
-      // Anchor the far snowline to each side, independent of camera position.
+          0.008 * Math.sin(160 * x) +
+          0.005 * Math.cos(313 * x) +
+          0.0035 * Math.sin(603 * x) +
+          0.002 * Math.cos(1417 * x))
       const slope =
         Y +
-        B *
-          ((t * W < X ? 0.17 : 0.24) -
-            0.3 * u +
-            0.028 * Math.sin(11 * u) +
-            0.009 * Math.sin(47 * u) +
-            0.006 * Math.cos(95 * u))
-      return mix(slope, natural, smooth(u))
+        B * ((left ? 0.17 : 0.24) - 0.19 * u + 0.025 * Math.sin(11 * u) + 0.009 * Math.sin(47 * u))
+      skyline[i] = mix(slope, natural + clearance, smooth(u))
     }
     c.save()
     c.beginPath()
-    for (let i = 0; i <= W; i++) c.lineTo(i, far(i / W))
+    for (let i = 0; i <= W; i++) c.lineTo(i, skyline[i])
     c.strokeStyle = '#91b4d3'
     c.lineWidth = 1
     c.stroke()
@@ -222,53 +233,28 @@ export function mountHorizon(page, navigate, unlock) {
     c.fillStyle = grad('wash:' + H + ':' + sea, () => {
       const wash = c.createLinearGradient(0, H * 0.13, 0, sea)
       wash.addColorStop(0, '#eef8ff')
-      wash.addColorStop(0.48, '#bcd5e9')
+      wash.addColorStop(0.48, '#b6d1e8')
       wash.addColorStop(1, '#eff7fb')
       return wash
     })
     c.fill()
     c.clip()
-    for (let i = 0; i < W + 110; i += 4 + rand() * 12) {
-      let top = far(i / W),
-        drop = H * (0.04 + rand() * 0.16),
-        run = (rand() - 0.74) * drop
-      let spread = 6 + rand() * 28
-      for (let k = 0; k < 3; k++) {
-        c.beginPath()
-        c.moveTo(i, top - 4)
-        for (let r = 1; r <= 16; r++)
-          c.lineTo(i + (run * r) / 16 + rand() * 6, top + (drop * r) / 16)
-        for (let r = 16; r >= 0; r--)
-          c.lineTo(
-            i + (run * r) / 16 + (1 - r / 16) * spread * (k === 0 ? -1 : 1) * rand(),
-            top + (drop * r) / 16,
-          )
-        c.fillStyle = ['#709dc548', '#ffffffa0', '#ffffff9a'][k]
-        c.fill()
-      }
-    }
-    for (let k = 0; k < 15; k++) {
-      c.beginPath()
-      for (let i = 0; i <= W; i += 2)
-        c.lineTo(i, far(i / W + k * 0.0017) + H * k * (0.008 + 0.002 * Math.sin((i / W) * 38)))
-      c.strokeStyle = k % 3 ? '#ffffffa1' : '#729dc54a'
-      c.lineWidth = 0.7
-      c.stroke()
-    }
+    c.globalAlpha = 0.6
+    alpineFaces(c, skyline, W, H, rand)
     c.restore()
     // A pale wash in the sky behind the type.
     c.save()
-    c.translate(W * 0.19, H * (mobile ? 0.22 : 0.35))
-    c.scale(W * (mobile ? 1.1 : 0.47), H * (mobile ? 0.215 : 0.34))
+    c.translate(W * 0.19, H * (mobile ? 0.21 : 0.35))
+    c.scale(W * (mobile ? 1.1 : 0.43), H * (mobile ? 0.2 : 0.3))
     const clear = c.createRadialGradient(0, 0, 0.24, 0, 0, 1)
-    clear.addColorStop(0, '#f5fafffc')
-    clear.addColorStop(0.54, '#f5faffcd')
+    clear.addColorStop(0, '#f5fafff5')
+    clear.addColorStop(0.54, '#f5faffbf')
     clear.addColorStop(1, '#f5faff00')
     c.fillStyle = clear
     c.fillRect(-1, -1, 2, 2)
     c.restore()
   }
-  function lake(W, H, X, Y, A, B) {
+  function lake(W, H, X, Y, A, B, px, py) {
     const sy = Y + B * 0.698,
       deep = H - sy
     const d = canvas.width / W
@@ -276,8 +262,8 @@ export function mountHorizon(page, navigate, unlock) {
     const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
     c.fillStyle = grad('water:' + sy + ':' + H, () => {
       const water = c.createLinearGradient(0, sy, 0, H)
-      water.addColorStop(0, '#b9dbe4')
-      water.addColorStop(0.58, '#d2ebf0')
+      water.addColorStop(0, '#a7d2dd')
+      water.addColorStop(0.58, '#c6e6ec')
       water.addColorStop(1, '#a4cbd8')
       return water
     })
@@ -293,14 +279,6 @@ export function mountHorizon(page, navigate, unlock) {
       c.drawImage(reflection, 0, (sample * (1 - t) - 1) * d, W * d, 1.75 * d, shift, sy + k, W, 1.9)
     }
     c.restore()
-    c.fillStyle = grad('haze:' + sy + ':' + H, () => {
-      const haze = c.createLinearGradient(0, sy, 0, H)
-      haze.addColorStop(0, '#c9ecf000')
-      haze.addColorStop(0.46, '#dbf1f34a')
-      haze.addColorStop(1, '#e4f4fc00')
-      return haze
-    })
-    c.fillRect(0, sy, W, deep)
     for (let k = 0; k < W * 0.95; k++) {
       const u = rand(),
         v = rand(),
@@ -314,6 +292,16 @@ export function mountHorizon(page, navigate, unlock) {
       c.lineWidth = 0.36 + rand() * 1.27
       c.stroke()
     }
+    glacialIce(c, W, sy, deep, geom.mobile, px, py)
+    // Let the lake mist soften the ice and its reflections together.
+    c.fillStyle = grad('haze:' + sy + ':' + H, () => {
+      const haze = c.createLinearGradient(0, sy, 0, H)
+      haze.addColorStop(0, '#c9ecf000')
+      haze.addColorStop(0.46, '#dbf1f34a')
+      haze.addColorStop(1, '#e4f4fc00')
+      return haze
+    })
+    c.fillRect(0, sy, W, deep)
     // Low moraine contours frame the two bottom corners.
     for (let s of [-1, 1]) {
       const reach = (s < 0 ? 0.53 : 0.43) * W
@@ -328,7 +316,9 @@ export function mountHorizon(page, navigate, unlock) {
               ((s < 0 ? 0.51 : 0.39) +
                 0.69 * u +
                 0.018 * k +
-                0.042 * Math.sin(u * 11 + s + k * 0.064) +
+                0.053 * Math.sin(u * 11 + s + k * 0.064) +
+                0.017 * Math.cos(33 * u + s + k * 0.29) +
+                0.005 * Math.sin(u * 91 + k * 0.38) +
                 0.008 * Math.sin(u * 54 + k * 0.16) +
                 0.004 * Math.sin(139 * u) +
                 0.012 * py)
@@ -337,9 +327,9 @@ export function mountHorizon(page, navigate, unlock) {
         c.lineTo(s < 0 ? reach : W - reach, H + 40)
         c.lineTo(s < 0 ? 0 : W, H + 40)
         c.closePath()
-        c.fillStyle = k === 0 ? '#aac6d4' : '#e0f1f61f'
+        c.fillStyle = k === 0 ? '#9ab8c9' : '#e0f1f61f'
         c.fill()
-        c.strokeStyle = k % 6 ? '#5a849f78' : '#5d8095b0'
+        c.strokeStyle = k % 6 ? '#eef8ffb0' : '#5d809593'
         c.lineWidth = k % 6 ? 0.6 : 1.15
         c.stroke()
       }
@@ -347,13 +337,14 @@ export function mountHorizon(page, navigate, unlock) {
     c.fillStyle = grad('base:' + sy + ':' + deep + ':' + H, () => {
       const base = c.createLinearGradient(0, sy + 0.42 * deep, 0, H)
       base.addColorStop(0, '#edf7fb00')
-      base.addColorStop(0.76, '#edf7fbe0')
-      base.addColorStop(1, '#edf7fb92')
+      base.addColorStop(0.76, '#edf7fbcc')
+      base.addColorStop(1, '#edf7fb88')
       return base
     })
     c.fillRect(0, sy, W, deep)
   }
 
+  let alpineSensitivity = 1
   function draw() {
     if (atIsland()) return island(geom, px, py, waves, now)
     if (atForest()) return forest(geom, px, py, waves, now)
@@ -363,11 +354,15 @@ export function mountHorizon(page, navigate, unlock) {
     if (!waves.length && last?.layout === geom && last.x === px && last.y === py) return
     stills[geom.index] = waves.length ? null : { layout: geom, x: px, y: py }
     if (atBeach()) return drawPiha(ctx, geom, px, py, waves, now)
+    drawAlpine(px * alpineSensitivity, py * alpineSensitivity)
+  }
+
+  function drawAlpine(px, py) {
     const { W, H, X, referenceTop: Y, A, referenceHeight: B, mobile } = geom
     c.clearRect(0, 0, W, H)
     c.lineJoin = 'round'
     c.lineCap = 'round'
-    atmosphere(W, H, X, Y, A, B, mobile)
+    atmosphere(W, H, X, Y, A, B, mobile, px, py)
     function range(section) {
       const left = section === 'left',
         middle = section === 'middle'
@@ -454,8 +449,8 @@ export function mountHorizon(page, navigate, unlock) {
                   [0.578, 0.533, 0.474, 0.465],
                   [0.623, 0.626, 0.562, 0.53],
                 ]
-        const colors = ['#dcebf5', '#c4d9e9', '#a3bdcf', '#809fb3']
-        const edges = ['#8cb2d0', '#789bb9', '#597e9c', '#476c83']
+        const colors = ['#d9eaf5', '#bfd6e7', '#a1bcd0', '#799ab1']
+        const edges = ['#a8c6dc', '#9dbbd3', '#86a8c0', '#7193ab']
         const horizon = (t) => (middle ? 0.692 : left ? lakeLine(t) : 0.692 + 0.017 * t)
         const end = horizon(1)
 
@@ -513,7 +508,7 @@ export function mountHorizon(page, navigate, unlock) {
           c.closePath()
           const grad = c.createLinearGradient(0, edge(0.21), 0, edge(0.708))
           grad.addColorStop(0, colors[i])
-          grad.addColorStop(1, ['#f0f7fb', '#e4eff6', '#d2e3ed', '#afc9d8'][i])
+          grad.addColorStop(1, ['#eff6fb', '#dfedf6', '#c9dfec', '#a6c3d6'][i])
           c.fillStyle = grad
           c.fill()
 
@@ -581,7 +576,7 @@ export function mountHorizon(page, navigate, unlock) {
     range('middle')
     range('left')
     range('right')
-    lake(W, H, X, Y, A, B)
+    lake(W, H, X, Y, A, B, px, py)
     c.save()
     c.beginPath()
     c.rect(0, Y + 0.695 * B, W, H)
@@ -605,7 +600,7 @@ export function mountHorizon(page, navigate, unlock) {
       const base = geom.copyBottom - 10
       c.save()
       c.translate(0.216 * W, base - 0.081 * H)
-      c.scale(0.335 * W, 0.211 * H)
+      c.scale(0.33 * W, 0.2 * H)
       const fog = c.createRadialGradient(0, 0, 0.38, 0, 0, 1)
       fog.addColorStop(0, '#f5faff')
       fog.addColorStop(0.23, '#f5faffdf')
@@ -635,15 +630,18 @@ export function mountHorizon(page, navigate, unlock) {
     const { X, Y, W, H, A, copyX, copyY, copyW, copyH, mobile } = geom
     const dx = before.X + before.A / 2 - X - A / 2,
       dy = before.Y + before.B / 2 - Y - geom.B / 2
-    const crossing = Math.abs(dx) > W * 0.2 || Math.abs(dy) > H * 0.15
-    const cityFlight = before.index === 2 || atCity()
-    const forestIsland = (atIsland() && before.index === 3) || (atForest() && before.index === 4)
+    const previous = scenes[before.index].id
+    const cityFlight = previous === 'nyc' || atCity()
+    const cityIsland = cityFlight && (previous === 'island' || atIsland())
+    const coastCity = cityFlight && (previous === 'piha' || atBeach())
+    const forestIsland = (atForest() && previous === 'island') || (atIsland() && previous === 'forest')
+    const crossing = forestIsland || Math.abs(dx) > W * 0.2 || Math.abs(dy) > H * 0.15
     const arcHeight =
-      mobile && forestIsland
-        ? -H * 0.055
-        : H * (crossing ? (mobile ? 0.04 : cityFlight ? 0.07 : H < 500 ? 0.105 : 0.155) : 0.025)
-    const coastCity = cityFlight && (before.index === 1 || atBeach())
-    const forestFlight = atForest() || before.index === 3
+      cityIsland
+        ? -H * 0.035
+        : mobile && forestIsland
+          ? H * 0.055
+          : H * (crossing ? (mobile ? 0.04 : cityFlight ? 0.07 : H < 500 ? 0.105 : 0.155) : 0.025)
     const duration = 1220
     flight = []
     const animate = (el, frames, delay = 0, easing = 'cubic-bezier(.42,0,.18,1)', fill = 'backwards') => {
@@ -675,25 +673,26 @@ export function mountHorizon(page, navigate, unlock) {
       const textScale = mobile
         ? Math.min(0.63, (W * 0.51) / copyW)
         : Math.min(0.86, (H * 0.2) / copyH)
-      // On the way from Piha to Edge the photo arcs below the text.
-      // In portrait orientation the photo passes on the left.
-      const bow = coastCity && !mobile ? W * 0.045 * height : 0
-      const tx = mobile ? mix(textX, W * 0.705 - copyX - copyW / 2, bend) : textX + bow
-      const returning = forestFlight && !cityFlight && !mobile
+      // Both transitions next to Goat Island pass the photo on the right in portrait.
+      const bow = W * height * (cityIsland ? -0.125 : coastCity ? 0.045 : 0)
+      const textTrack = cityIsland || forestIsland ? 0.295 : 0.705
+      const photoTrack = cityIsland || forestIsland ? 0.79 : 0.21
+      const tx = mobile ? mix(textX, W * textTrack - copyX - copyW / 2, bend) : textX + bow
+      const returning = forestIsland && !mobile
       const ty =
-        mobile && forestIsland ? textY : textY - height * (returning ? H * 0.315 : arcHeight)
+        mobile && forestIsland ? textY : textY - height * (returning ? -H * 0.135 : arcHeight)
       copyPath.push({
         translate: tx + 'px ' + ty + 'px',
         scale: String(mix(1, textScale, bend)),
       })
-      const fx = mobile ? mix(x, W * 0.21 - X - A / 2, bend) : x - bow
-      const fy = y + height * (returning ? H * 0.19 : arcHeight)
+      const fx = mobile ? mix(x, W * photoTrack - X - A / 2, bend) : x - bow
+      const fy = y + height * (returning ? -H * 0.16 : arcHeight)
       const ratio = mix(geom.B / A, before.B / before.A, remaining)
       const width = mix(A, before.A, remaining)
       const midWidth = mobile ? W * 0.33 : Math.min(width * 0.72, H * (returning ? 0.27 : 0.39))
       const scale = mix(width, midWidth, bend) / A
       const rotation =
-        t === 1 ? 0 : Math.sin(t * Math.PI * 2) * (atBeach() ? -3 : 3) * (coastCity ? -1 : 1)
+        t === 1 ? 0 : Math.sin(t * Math.PI * 2) * (atBeach() ? -3 : 3) * (cityIsland || coastCity ? -1 : 1)
       return {
         height: A * ratio + 'px',
         transform: `translate(${fx}px, ${fy}px) translate(-50%, -50%) rotate(${rotation}deg) scale(${scale})`,
@@ -747,8 +746,8 @@ export function mountHorizon(page, navigate, unlock) {
       'linear',
     )
     animate($('.copy'), copyPath)
-    // Move the byline and links between left, right and centered alignment.
-    page.querySelectorAll('.copy p, .social').forEach((el, i) => {
+    // The first letter tracks the heading's inset when a wider byline sets the column width.
+    page.querySelectorAll('h1, .copy p, .social').forEach((el, i) => {
       animate(el, [
         { translate: before.indents[i] - geom.indents[i] + 'px' },
         { translate: '0px', offset: 0.98 },
@@ -759,8 +758,8 @@ export function mountHorizon(page, navigate, unlock) {
     const focus = [
       { opacity: 1, filter: 'blur(0px)', easing: 'ease-in-out' },
       {
-        opacity: coastCity ? 0.48 : 0.12,
-        filter: coastCity ? 'blur(0.035em)' : 'blur(0.065em)',
+        opacity: cityIsland || coastCity ? 0.48 : 0.12,
+        filter: cityIsland || coastCity ? 'blur(0.035em)' : 'blur(0.065em)',
         offset: 0.4,
         easing: 'ease-in-out',
       },
@@ -882,8 +881,9 @@ export function mountHorizon(page, navigate, unlock) {
     )
       frame = requestAnimationFrame(tick)
   }
-  function tilt(x, y) {
+  function tilt(x, y, mouse = false) {
     if (reduce.matches) return
+    alpineSensitivity = mouse ? 0.3 : 1
     tx = x
     ty = y
     if (!frame) frame = requestAnimationFrame(tick)
@@ -925,7 +925,7 @@ export function mountHorizon(page, navigate, unlock) {
     if (e.pointerType !== 'mouse') return
     page.style.cursor = interactionPoint(e) && !reduce.matches ? 'crosshair' : ''
     city.hover(atCity() && !reduce.matches && !e.target.closest('figure, .copy, footer'))
-    tilt((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1)
+    tilt((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1, true)
   })
   listen(page, 'pointerdown', (e) => {
     const point = interactionPoint(e)
@@ -935,7 +935,7 @@ export function mountHorizon(page, navigate, unlock) {
   })
   listen(page, 'pointerleave', () => {
     city.hover(false)
-    tilt(0, 0)
+    tilt(0, 0, true)
   })
   // Decode adjacent photos ahead of the next dissolve, outside its first frame.
   function preparePhotos() {
@@ -947,10 +947,10 @@ export function mountHorizon(page, navigate, unlock) {
   // Build the expensive tree once while the landing scene is idle. Let CSS
   // resolve its responsive layout without changing the visible scene.
   function prepareForest() {
-    if (controller.signal.aborted || document.hidden || flight || frame || layouts[3]) return
+    if (controller.signal.aborted || document.hidden || flight || frame || layouts[forestIndex]) return
     const preview = page.cloneNode(false)
     preview.className = 'forest'
-    preview.dataset.index = '3'
+    preview.dataset.index = String(forestIndex)
     preview.setAttribute('aria-hidden', 'true')
     preview.style.cssText = 'position:absolute; inset:0; visibility:hidden; pointer-events:none'
     preview.append($('figure').cloneNode(false), $('.copy').cloneNode(true))

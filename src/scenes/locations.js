@@ -7,6 +7,8 @@ import edge from '../assets/edge.webp'
 export const scenes = [
   {
     id: 'alpine',
+    canvasId: 'alpine',
+    cropOffset: 18 / 962,
     name: 'Aoraki / Mount Cook',
     date: '2023-06',
     month: 'June 2023',
@@ -16,6 +18,8 @@ export const scenes = [
   },
   {
     id: 'piha',
+    canvasId: 'coast',
+    cropOffset: 470 / 1443,
     name: 'Piha Beach',
     date: '2025-03',
     month: 'March 2025',
@@ -25,6 +29,8 @@ export const scenes = [
   },
   {
     id: 'nyc',
+    canvasId: 'city',
+    cropOffset: 0.16,
     name: 'Edge, New York City',
     date: '2024-01',
     month: 'January 2024',
@@ -33,21 +39,23 @@ export const scenes = [
     alt: 'Maxwell at Edge above the lights of Manhattan at night',
   },
   {
-    id: 'forest',
-    name: 'Tāne Mahuta',
-    date: '2025-11',
-    month: 'November 2025',
-    coords: '35°36′03″ S  173°31′38″ E',
-    image: forest,
-    alt: 'Maxwell photographing the towering trunk and sunlit canopy of Tāne Mahuta',
-  },
-  {
     id: 'island',
+    canvasId: 'island',
     name: 'Goat Island',
     date: '2025-12',
     month: 'December 2025',
     coords: '36°16′00″ S  174°47′43″ E',
     image: kayak,
     alt: 'Fiona and Maxwell paddling a clear kayak off Goat Island',
+  },
+  {
+    id: 'forest',
+    canvasId: 'forest',
+    name: 'Tāne Mahuta',
+    date: '2025-11',
+    month: 'November 2025',
+    coords: '35°36′03″ S  173°31′38″ E',
+    image: forest,
+    alt: 'Maxwell photographing the towering trunk and sunlit canopy of Tāne Mahuta',
   },
 ]

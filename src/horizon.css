@@ -90,9 +90,10 @@ a svg {
   position: absolute;
   left: var(--margin);
   top: 29%;
+  --name-size: min(7.7vw, 13vh);
 }
 h1 {
-  font-size: min(7.7vw, 13vh);
+  font-size: var(--name-size);
   line-height: 1.06;
   font-weight: 550;
   letter-spacing: -0.078em;
@@ -107,7 +108,7 @@ h1 span:last-child {
   color: #5e96e6;
 }
 .copy p {
-  font-size: clamp(16px, 1.55vw, 30px);
+  font-size: min(1.55vw, 30px);
   font-weight: 420;
   color: #3d5268;
   letter-spacing: -0.038em;
@@ -229,12 +230,10 @@ figure img {
   }
   .copy {
     top: 13.8%;
-  }
-  h1 {
-    font-size: min(14.55vw, 10.5vh);
+    --name-size: min(14.55vw, 10.5vh);
   }
   .copy p {
-    font-size: min(4.08vw, 3.1vh);
+    font-size: min(3.2vw, 3.1vh);
     margin-top: 1vh;
   }
   .social {
@@ -296,11 +295,11 @@ figure img {
     top: 25%;
   }
   .copy p {
-    font-size: 2vw;
+    font-size: 1.55vw;
     margin-top: 0.8vh;
   }
-  .copy h1 {
-    font-size: 7.5vw;
+  .copy {
+    --name-size: 7.5vw;
   }
   .social {
     margin-top: 0;
@@ -365,7 +364,6 @@ h1 span:last-child {
   width: max-content;
   right: var(--margin);
   left: auto;
-  text-align: right;
   top: auto;
   bottom: 52%;
 }
@@ -401,11 +399,11 @@ h1 span:last-child {
   color: #293e50;
 }
 @media (max-height: 555px) and (orientation: landscape) {
-  .piha .copy h1 {
-    font-size: min(7.5vw, 13vh);
+  .piha .copy {
+    --name-size: min(7.5vw, 13vh);
   }
   .piha .copy p {
-    font-size: min(2vw, 4vh);
+    font-size: min(1.55vw, 4vh);
   }
 }
 
@@ -468,8 +466,19 @@ main,
 .social {
   width: max-content;
 }
-.piha .copy > :is(p, nav) {
+/* Hang the full stop outside the right edge of the u in Inter. */
+:is(.piha, .forest) .copy {
+  text-align: right;
+  padding-right: calc(var(--name-size) * 0.225);
+}
+:is(.piha, .forest) h1 {
+  margin-right: -0.225em;
+}
+:is(.piha, .forest) .copy > :is(p, nav) {
   margin-left: auto;
+}
+:is(.piha, .forest) .social a:last-child svg {
+  margin-right: -0.16em;
 }
 .nyc .copy > :is(p, nav) {
   margin-inline: auto;
@@ -552,13 +561,18 @@ main,
   }
 }
 @media (max-width: 740px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+  .forest {
+    --name-top: 55%;
+    --photo-width: min(63vw, 34vh, 36dvh);
+  }
   .forest figure {
-    width: min(63vw, 34vh);
+    width: var(--photo-width);
     left: 40%;
-    top: 31%;
+    /* Half the 3:4 portrait height sits below its centre. */
+    top: min(31%, calc(var(--name-top) - var(--photo-width) * 2 / 3 - 20px));
   }
   .forest .copy {
-    top: 55%;
+    top: var(--name-top);
     right: var(--margin);
   }
 }

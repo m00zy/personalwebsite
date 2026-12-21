@@ -36,20 +36,37 @@ export function createIsland(canvas) {
       p.stroke()
     }
     // Fluted ridges recede towards the far islands.
+    const leftHeight = B * 0.15
+    const rightHeight = B * 0.01
     for (let layer = 0; layer < 4; layer++) {
       const ridge = (x) => {
-        const d = Math.max(0, X - x, x - X - A)
+        const d = Math.max(X - x, x - X - A)
         const u = d / H
-        const height =
-          x <= X
-            ? B * 0.15 +
-              Math.min(1, u * 5) *
-                H *
-                (0.024 * Math.sin(11 * u + layer * 0.9) +
-                  0.012 * Math.sin(25 * u) +
-                  0.007 * Math.cos(49 * u) +
-                  (0.027 - layer * 0.019))
-            : B * 0.01 + Math.min(1, u * 6) * H * (0.03 + 0.023 * Math.sin(26 * u + layer))
+        let height
+        if (x <= X) {
+          height =
+            leftHeight +
+            Math.min(1, u * 5) *
+              H *
+              (0.024 * Math.sin(11 * u + layer * 0.9) +
+                0.012 * Math.sin(25 * u) +
+                0.007 * Math.cos(49 * u) +
+                (0.027 - layer * 0.019))
+        } else if (x >= X + A) {
+          height = rightHeight + Math.min(1, u * 6) * H * (0.03 + 0.023 * Math.sin(26 * u + layer))
+        } else {
+          // Continue the coast behind the photo. Nearer ridges end sooner,
+          // and the extra relief fades out at both photographed edges.
+          const t = (x - X) / A
+          const slope = Math.max(0, Math.min(1, (t - 0.18 + layer * 0.06) / 0.34))
+          const cape = 1 - slope * slope * (3 - 2 * slope)
+          const relief = 0.021 * Math.sin(26 * t + layer) + 0.009 * Math.sin(61 * t)
+          const islands = (1 - layer / 3) * (0.021 + 0.015 * Math.cos(23 * t + layer))
+          height =
+            rightHeight +
+            (leftHeight - rightHeight) * cape +
+            B * Math.sin(Math.PI * t) * (relief * cape + islands)
+        }
         return Math.max(1, height + B * 0.006 * Math.sin(d * 0.13) + B * 0.002 * Math.cos(d * 0.58))
       }
       for (let k = 0; k < 23; k++) {

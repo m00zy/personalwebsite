@@ -37,11 +37,9 @@ export default function Root() {
   useLayoutEffect(() => mountHorizon(page.current, navigate, unlock), [navigate, unlock])
   return (
     <main ref={page} className={scenes[index].id} data-index={index}>
-      <canvas aria-hidden="true"></canvas>
-      <canvas id="coast" aria-hidden="true" />
-      <canvas id="city" aria-hidden="true" />
-      <canvas id="forest" aria-hidden="true" />
-      <canvas id="island" aria-hidden="true" />
+      {scenes.map(({ id, canvasId }) => (
+        <canvas key={id} id={canvasId} aria-hidden="true" />
+      ))}
       <div className="copy">
         <h1 aria-label="Maxwell Zhu">
           {Array.from('Maxwell Zhu.', (letter, i) => (
@@ -51,7 +49,7 @@ export default function Root() {
           ))}
         </h1>
         <p>
-          Software engineer <span>/</span> Auckland, New Zealand
+          Full-Stack Software Engineer <span>/</span> Auckland, New Zealand
         </p>
         <nav className="social" aria-label="Contact and profiles">
           <a href={resume} target="_blank" rel="noreferrer">
