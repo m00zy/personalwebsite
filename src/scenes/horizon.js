@@ -54,6 +54,7 @@ export function mountHorizon(page, navigate, unlock) {
       e = arr[Math.min(arr.length - 1, i + 2)]
     return b + 0.5 * s * (d - a + s * (2 * a - 5 * b + 4 * d - e + s * (3 * (b - d) + e - a)))
   }
+  const stills = []
   function resize() {
     grads = {}
     if (flight) {
@@ -64,19 +65,27 @@ export function mountHorizon(page, navigate, unlock) {
     const { W, H } = geom
     const scale = Math.min(2, Math.max(1.25, devicePixelRatio || 1))
     for (const surface of [...layers, reflection]) {
-      surface.width = Math.round(W * scale)
-      surface.height = Math.round(H * scale)
+      const width = Math.round(W * scale)
+      const height = Math.round(H * scale)
+      if (surface.width === width && surface.height === height) continue
+      surface.width = width
+      surface.height = height
+      stills.length = 0
     }
     for (const context of [c, ctx])
       context.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
     draw()
     resumeAmbient()
   }
+  // Keep stable geometry for cached artwork when revisiting a scene.
+  const layouts = []
   function measure() {
     const box = page.getBoundingClientRect()
     pageBox = { left: box.left, top: box.top }
-    const
-      pic = $('figure').getBoundingClientRect()
+    geom = readLayout(page, box)
+  }
+  function readLayout(root, box) {
+    const pic = root.querySelector('figure').getBoundingClientRect()
     const W = box.width,
       H = box.height,
       X = pic.left - box.left,
@@ -86,13 +95,15 @@ export function mountHorizon(page, navigate, unlock) {
     // The ridge, shoreline and skyline samples use the original 1024 × 962 frame.
     // Translate its origin by the change in crop, keeping the actual frame
     // bounds separate for animation and hit testing.
-    const index = Number(page.dataset.index)
+    const index = Number(root.dataset.index)
     const referenceHeight = (A * 962) / 1024
     const originalOffset = [18 / 962, 470 / 1443, 0.16, 0, 0][index] * referenceHeight
     const sourceHeight = A * (index === 0 ? 1021 / 1024 : 4 / 3)
     const anchor = parseFloat(getComputedStyle(photos[index]).objectPosition.split(' ')[1]) / 100
-    geom = {
+    const copy = root.querySelector('.copy')
+    const next = {
       index,
+      pixelRatio: devicePixelRatio,
       referenceHeight,
       referenceTop: Y + originalOffset - (sourceHeight - B) * anchor,
       W,
@@ -101,13 +112,21 @@ export function mountHorizon(page, navigate, unlock) {
       Y,
       A,
       B,
-      copyW: $('.copy').offsetWidth,
-      copyH: $('.copy').offsetHeight,
-      copyX: $('.copy').getBoundingClientRect().left - box.left,
-      indents: [...page.querySelectorAll('.copy p, .social')].map((el) => el.offsetLeft),
-      copyY: $('.copy').offsetTop,
-      mobile: getComputedStyle(page).getPropertyValue('--stacked').trim() === '1',
+      copyW: copy.offsetWidth,
+      copyH: copy.offsetHeight,
+      copyX: copy.getBoundingClientRect().left - box.left,
+      copyBottom: copy.getBoundingClientRect().bottom - box.top,
+      indents: [...root.querySelectorAll('.copy p, .social')].map((el) => el.offsetLeft),
+      copyY: copy.offsetTop,
+      mobile: getComputedStyle(root).getPropertyValue('--stacked').trim() === '1',
     }
+    const previous = layouts[index]
+    layouts[index] = previous && Object.keys(next).every((key) =>
+      key === 'indents'
+        ? next.indents.every((value, i) => value === previous.indents[i])
+        : next[key] === previous[key],
+    ) ? previous : next
+    return layouts[index]
   }
   // Edges are specified in coordinates of the rectangular crop. The first
   // sample of each curve touches a feature of the photograph at that edge.
@@ -264,7 +283,7 @@ export function mountHorizon(page, navigate, unlock) {
     })
     c.fillRect(0, sy, W, deep)
     const sample = Math.min(sy, deep * 1.05)
-    mirror.clearRect(0, 0, reflection.width, reflection.height)
+    mirror.clearRect(0, 0, reflection.width, Math.ceil(sample * d) + 2)
     mirror.drawImage(canvas, 0, (sy - sample) * d, W * d, sample * d, 0, 0, W * d, sample * d)
     c.save()
     for (let k = 0; k < deep; k += 1.6) {
@@ -339,6 +358,10 @@ export function mountHorizon(page, navigate, unlock) {
     if (atIsland()) return island(geom, px, py, waves, now)
     if (atForest()) return forest(geom, px, py, waves, now)
     if (atCity()) return city.render(geom, px, py, waves, now)
+    // Mount Cook and Piha retain their pixels until the camera or water moves.
+    const last = stills[geom.index]
+    if (!waves.length && last?.layout === geom && last.x === px && last.y === py) return
+    stills[geom.index] = waves.length ? null : { layout: geom, x: px, y: py }
     if (atBeach()) return drawPiha(ctx, geom, px, py, waves, now)
     const { W, H, X, referenceTop: Y, A, referenceHeight: B, mobile } = geom
     c.clearRect(0, 0, W, H)
@@ -364,7 +387,7 @@ export function mountHorizon(page, navigate, unlock) {
         for (let i = 0; i <= steps; i++) {
           const t = i / steps,
             x = xAt(t),
-            y = edge(fn(t))
+            y = edge(fn(t, i))
           if (!i) c.moveTo(x0 - dir * 1.5, y)
           c.lineTo(x, y)
         }
@@ -478,9 +501,12 @@ export function mountHorizon(page, navigate, unlock) {
                 variable(t, i) * (0.8 - i * 0.22),
             )
           }
+          // The six contours and the outline share the same ridge samples.
+          const ridge = new Float64Array(steps + 1)
+          for (let k = 0; k <= steps; k++) ridge[k] = mountain(k / steps)
           c.beginPath()
-          c.moveTo(x0 - dir, edge(mountain(0)))
-          for (let k = 0; k <= steps; k++) c.lineTo(xAt(k / steps), edge(mountain(k / steps)))
+          c.moveTo(x0 - dir, edge(ridge[0]))
+          for (let k = 0; k <= steps; k++) c.lineTo(xAt(k / steps), edge(ridge[k]))
           c.lineTo(xAt(1), edge(end))
           for (let k = steps; k >= 0; k--) c.lineTo(xAt(k / steps), edge(horizon(k / steps)))
           c.lineTo(x0 - dir, edge(0.692))
@@ -537,8 +563,8 @@ export function mountHorizon(page, navigate, unlock) {
             }
             for (let k = 1; k <= 6; k++) {
               curve(
-                (t) =>
-                  mountain(t) +
+                (t, sample) =>
+                  ridge[sample] +
                   0.009 * k +
                   0.006 * k * Math.sin(t * (wide ? 26 : 7) + k * 0.08) * 0.64,
                 k % 2 ? '#ffffff73' : '#416d923c',
@@ -547,7 +573,7 @@ export function mountHorizon(page, navigate, unlock) {
             }
             c.restore()
           }
-          curve(mountain, edges[i], i === 0 ? 1.05 : 1.23)
+          curve((_, sample) => ridge[sample], edges[i], i === 0 ? 1.05 : 1.23)
         })
       }
     }
@@ -576,9 +602,7 @@ export function mountHorizon(page, navigate, unlock) {
     c.restore()
     if (!mobile) {
       // Keep enough paper clear to read the name and links.
-      const copy = $('.copy').getBoundingClientRect(),
-        b = page.getBoundingClientRect()
-      const base = copy.bottom - b.top - 10
+      const base = geom.copyBottom - 10
       c.save()
       c.translate(0.216 * W, base - 0.081 * H)
       c.scale(0.335 * W, 0.211 * H)
@@ -782,6 +806,7 @@ export function mountHorizon(page, navigate, unlock) {
     current[0].onfinish = () => {
       if (flight === current) {
         flight = null
+        preparePhotos()
         unlock()
         cancelAnimationFrame(frame)
         tick()
@@ -912,6 +937,28 @@ export function mountHorizon(page, navigate, unlock) {
     city.hover(false)
     tilt(0, 0)
   })
+  // Decode adjacent photos ahead of the next dissolve, outside its first frame.
+  function preparePhotos() {
+    for (const step of [-1, 1]) {
+      const photo = photos[(geom.index + step + photos.length) % photos.length]
+      photo.decode?.().catch(() => {}) // Normal image loading remains the fallback.
+    }
+  }
+  // Build the expensive tree once while the landing scene is idle. Let CSS
+  // resolve its responsive layout without changing the visible scene.
+  function prepareForest() {
+    if (controller.signal.aborted || document.hidden || flight || frame || layouts[3]) return
+    const preview = page.cloneNode(false)
+    preview.className = 'forest'
+    preview.dataset.index = '3'
+    preview.setAttribute('aria-hidden', 'true')
+    preview.style.cssText = 'position:absolute; inset:0; visibility:hidden; pointer-events:none'
+    preview.append($('figure').cloneNode(false), $('.copy').cloneNode(true))
+    page.after(preview)
+    const layout = readLayout(preview, preview.getBoundingClientRect())
+    preview.remove()
+    forest(layout, 0, 0, [], performance.now())
+  }
   function resumeAmbient() {
     if (ambient() && !frame && !document.hidden) frame = requestAnimationFrame(tick)
   }
@@ -919,8 +966,12 @@ export function mountHorizon(page, navigate, unlock) {
   listen(reduce, 'change', resumeAmbient)
   listen(window, 'resize', resize)
   resize()
+  preparePhotos()
   document.fonts.ready.then(() => {
-    if (!controller.signal.aborted) resize()
+    if (controller.signal.aborted) return
+    resize()
+    if (window.requestIdleCallback) window.requestIdleCallback(prepareForest)
+    else window.setTimeout(prepareForest, 750)
   })
   return () => {
     finishFlight()

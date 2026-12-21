@@ -73,6 +73,7 @@ export default function Root() {
           <img
             key={scene.id}
             className={'photo-' + scene.id}
+            hidden={i !== index && !(moving && i === previous)}
             aria-hidden={i !== index}
             alt={scene.alt}
             src={scene.image}

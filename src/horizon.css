@@ -569,7 +569,13 @@ figure,
 h1 span {
   will-change: transform, filter;
 }
-figure img {
+figure {
+  contain: layout paint;
+}
+figure img[hidden] {
+  display: none;
+}
+figure img:not([hidden]) {
   will-change: opacity;
 }
 

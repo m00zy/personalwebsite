@@ -2,7 +2,7 @@ const palette = ['#ffdeb0', '#fff0cf', '#c7c8e7', '#e19d6d', '#ffebd9', '#b6c8fb
 
 export function createCity(canvas) {
   const c = canvas.getContext('2d')
-  let layout, hovering, print, profiles, towers, windows
+  let layout, hovering, print, profiles
   function build(g) {
     const { W, H, X, referenceTop: Y, A, referenceHeight: B, mobile } = g
     let seed = 7537
@@ -16,9 +16,7 @@ export function createCity(canvas) {
     print.height = canvas.height
     const p = print.getContext('2d')
     p.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
-    windows = []
     profiles = []
-    towers = []
     function glow(x, y, w, h, tint) {
       p.save()
       p.translate(x, y)
@@ -98,6 +96,7 @@ export function createCity(canvas) {
     ]
     const tones = ['#76778a', '#c1ad98', '#ffd59a', '#ceafa1', '#8e8998', '#aa917d']
     function rooftop(row) {
+      const windows = [], towers = []
       const z = row / 5
       const tint = tones[row]
       const ink = ['#25252b', '#23232a', '#1c1e25', '#191b22', '#14161d', '#0f1219'][row]
@@ -106,7 +105,7 @@ export function createCity(canvas) {
         details = []
       const add = (x, y) => roof.push([x, y])
       const ribs = (x, y, bottom, opacity) => details.push([x, y, x, bottom, opacity])
-      const accent = (x, y) => windows.push([x, y, 0.14 + rand() * 0.18, row])
+      const accent = (x, y) => windows.push([x, y, 0.14 + rand() * 0.18])
       // Manhattan silhouettes, using setbacks, the Empire State mast,
       // and radiating arcs in the Chrysler crown.
       function landmark(x, w, base, h, style) {
@@ -191,7 +190,7 @@ export function createCity(canvas) {
           const rx = cx + w * 0.112 * i
           ribs(rx, base - h * (0.63 - 0.06 * Math.abs(i)), base, 0.57)
         }
-        towers.push({ x: cx, w: w * 0.56, top: base - h * 0.62, base, row })
+        towers.push({ x: cx, w: w * 0.56, top: base - h * 0.62, base })
         accent(cx, top)
         details.push([cx, top, cx, top, 1])
       }
@@ -254,7 +253,7 @@ export function createCity(canvas) {
             add(x + w, y)
           }
           for (const d of [0.15, 0.25, 0.78, 0.86]) ribs(x + w * d, y, foot, 0.48)
-          towers.push({ x: x + w / 2, w: w * 0.84, top: y, base: baseline(x), row })
+          towers.push({ x: x + w / 2, w: w * 0.84, top: y, base: baseline(x) })
           accent(x + w * 0.84, high)
         } else if (type < 0.35) {
           add(x, y + ledge)
@@ -299,7 +298,7 @@ export function createCity(canvas) {
       sky.lineTo(W + span, 0)
       sky.lineTo(-span, 0)
       sky.closePath()
-      profiles.push({ path, sky, stops, length, tint })
+      profiles.push({ path, sky, stops, length, tint, windows, towers })
       p.beginPath()
       for (const [x, y] of roof) p.lineTo(x, y)
       p.lineTo(W + span, H)
@@ -411,7 +410,7 @@ export function createCity(canvas) {
     c.lineJoin = 'round'
     c.lineCap = 'round'
     for (let row = profiles.length - 1; row >= 0; row--) {
-      const { path, sky, stops, length, tint } = profiles[row]
+      const { path, sky, stops, length, tint, windows, towers } = profiles[row]
       const gold = row % 2 === 0
       const light = gold ? '#ffca80' : '#b8d6ff'
       function trace(at, span, alpha) {
@@ -446,13 +445,12 @@ export function createCity(canvas) {
           )
       }
       c.fillStyle = tint
-      for (const [x, y, opacity, layer] of windows) {
-        if (row !== layer || y > H * 0.84) continue
+      for (const [x, y, opacity] of windows) {
+        if (y > H * 0.84) continue
         c.globalAlpha = opacity
         c.fillRect(x - 1, y, 2, 0.85)
       }
       for (const tower of towers) {
-        if (row !== tower.row) continue
         const { x, w, top, base } = tower
         const radius = Math.max(65, w * 3)
         const hover = focus
