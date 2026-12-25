@@ -10,7 +10,7 @@ export default defineConfig({
       name: 'legacy-pages',
       writeBundle({ dir }) {
         // Cached portfolio pages can still link to these earlier PDF filenames.
-        for (const name of ['Resume-CnKWyH7Z.pdf', 'Resume-BtWy6dkK.pdf', 'Resume-gR1zmbdL.pdf', 'Resume-BRQ-cxYf.pdf', 'Resume-B3pijQr2.pdf', 'Resume-CI-PiDVA.pdf', 'Resume-CwOJhbMJ.pdf', 'Resume-BclT7zo7.pdf', 'Resume-xPOczLsB.pdf']) {
+        for (const name of ['Resume-CnKWyH7Z.pdf', 'Resume-BtWy6dkK.pdf', 'Resume-gR1zmbdL.pdf', 'Resume-BRQ-cxYf.pdf', 'Resume-B3pijQr2.pdf', 'Resume-CI-PiDVA.pdf', 'Resume-CwOJhbMJ.pdf', 'Resume-BclT7zo7.pdf', 'Resume-xPOczLsB.pdf', 'Resume-CUTPRJK0.pdf']) {
           copyFileSync('src/assets/Resume.pdf', join(dir, 'assets', name))
         }
         // GitHub Pages needs a real entry file for each old URL.
