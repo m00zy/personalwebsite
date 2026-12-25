@@ -61,11 +61,11 @@ export default function Root() {
           <a target="_blank" rel="noreferrer" href={github}>
             GitHub <Arrow />
           </a>
-          <a href={'mailto:' + business}>
-            Email <Arrow />
-          </a>
           <a target="_blank" rel="noreferrer" href="https://researchspace.auckland.ac.nz/handle/2292/70718">
             Thesis <Arrow />
+          </a>
+          <a href={'mailto:' + business}>
+            Email <Arrow />
           </a>
         </nav>
       </div>

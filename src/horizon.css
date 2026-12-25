@@ -121,8 +121,11 @@ h1 span:last-child {
   font-weight: 350;
 }
 .social {
-  gap: clamp(21px, 2.1vw, 43px);
+  gap: min(1.7vw, 43px);
   margin-top: 2.1vh;
+}
+.social a {
+  font-size: min(1.45vw, clamp(14px, 1.1vw, 19px));
 }
 figure {
   position: absolute;
@@ -238,10 +241,10 @@ figure img {
   }
   .social {
     margin-top: 0.5vh;
-    gap: min(3.5vw, 24px);
+    gap: min(2.1vw, 24px);
   }
   .social a {
-    font-size: clamp(11px, 3.55vw, 16px);
+    font-size: min(3.15vw, 16px);
   }
   a,
   button {
@@ -305,10 +308,10 @@ figure img {
     margin-top: 0;
   }
   .social {
-    gap: 2vw;
+    gap: 1.6vw;
   }
   .social a {
-    font-size: min(2.05vw, 12px);
+    font-size: min(1.85vw, 12px);
   }
   .where strong {
     font-size: 14px;
